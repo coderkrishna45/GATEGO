@@ -1,0 +1,140 @@
+function defaultNegativeMarking(questionType, marks) {
+  if (questionType !== 'MCQ') return 0;
+  if (Number(marks) === 1) return 0.33;
+  if (Number(marks) === 2) return 0.67;
+  return 0;
+}
+
+function fail(message) {
+  const error = new Error(message);
+  error.statusCode = 400;
+  return error;
+}
+
+function cleanOptions(options) {
+  return (options || [])
+    .map((option) => ({
+      key: String(option.key || '').trim().toUpperCase(),
+      text: String(option.text || '').trim(),
+      ...(option.image_url ? { image_url: String(option.image_url) } : {}),
+    }))
+    .filter((option) => option.key);
+}
+
+function normalizeAnswer(questionType, options, correct) {
+  const keys = new Set(options.map((option) => option.key));
+
+  if (questionType === 'MCQ') {
+    const value = Array.isArray(correct) ? correct[0] : correct;
+    const key = String(value ?? '').trim().toUpperCase();
+    if (!keys.has(key)) throw fail('MCQ answer must be one of the option keys');
+    return key;
+  }
+
+  if (questionType === 'MSQ') {
+    const list = Array.isArray(correct) ? correct : [correct];
+    const unique = [
+      ...new Set(
+        list
+          .map((value) => String(value ?? '').trim().toUpperCase())
+          .filter(Boolean),
+      ),
+    ].sort();
+    if (unique.length === 0 || unique.some((key) => !keys.has(key))) {
+      throw fail('MSQ answer must be one or more option keys');
+    }
+    return unique;
+  }
+
+  const raw = Array.isArray(correct) ? correct[0] : correct;
+  const numeric = typeof raw === 'number' ? raw : Number(String(raw ?? '').trim());
+  if (!Number.isFinite(numeric)) throw fail('NAT answer must be a number');
+  return numeric;
+}
+
+function prepareQuestion(input) {
+  const questionType = input.question_type;
+  const marks = Number(input.marks);
+  if (marks !== 1 && marks !== 2) throw fail('Marks must be 1 or 2');
+
+  const options = questionType === 'NAT' ? [] : cleanOptions(input.options);
+  if (questionType !== 'NAT') {
+    if (options.length < 2) throw fail('Add at least two options');
+    if (new Set(options.map((option) => option.key)).size !== options.length) {
+      throw fail('Option keys must be unique');
+    }
+    if (options.some((option) => !option.text)) throw fail('Every option needs text');
+  }
+
+  const text = String(input.content?.text || '').trim();
+  if (!text) throw fail('Question text is required');
+
+  const subject = String(input.taxonomy?.subject || '').trim();
+  const chapter = String(input.taxonomy?.chapter || '').trim();
+  const topic = String(input.taxonomy?.topic || '').trim();
+  if (!subject || !chapter || !topic) {
+    throw fail('Subject, chapter, and topic are required');
+  }
+
+  const paper = String(input.paper || '').trim();
+  if (!paper) throw fail('Paper is required');
+
+  const year = Number(input.year);
+  if (!Number.isInteger(year)) throw fail('Year must be a whole number');
+
+  let negative = input.negative_marking;
+  if (negative === undefined || negative === null || negative === '') {
+    negative = defaultNegativeMarking(questionType, marks);
+  }
+  negative = Number(negative);
+  if (!Number.isFinite(negative) || negative < 0) {
+    throw fail('Negative marking must be zero or a positive number');
+  }
+
+  return {
+    content: {
+      text,
+      image_url: Array.isArray(input.content?.image_url) ? input.content.image_url : [],
+    },
+    question_type: questionType,
+    options,
+    correct_ans: normalizeAnswer(questionType, options, input.correct_ans),
+    marks,
+    negative_marking: negative,
+    exam: input.exam || 'GATE',
+    year,
+    paper,
+    taxonomy: {
+      subject,
+      chapter,
+      topic,
+      subtopic: String(input.taxonomy?.subtopic || '').trim(),
+      difficulty: input.taxonomy?.difficulty || 'Medium',
+    },
+    status: input.status || 'PENDING_REVIEW',
+    origin: input.origin || 'PYQ',
+  };
+}
+
+function inferQuestionType(options, correct) {
+  const keys = new Set(cleanOptions(options).map((option) => option.key));
+  const list = Array.isArray(correct) ? correct : [correct];
+  const asKeys = list
+    .map((value) => String(value ?? '').trim().toUpperCase())
+    .filter(Boolean);
+
+  if (asKeys.length > 1 && asKeys.every((key) => keys.has(key))) return 'MSQ';
+  if (asKeys.length === 1 && keys.has(asKeys[0])) return 'MCQ';
+
+  const raw = Array.isArray(correct) ? correct[0] : correct;
+  const numeric = typeof raw === 'number' ? raw : Number(String(raw ?? '').trim());
+  const looksLikeKey = keys.has(String(raw ?? '').trim().toUpperCase());
+  if (!Array.isArray(correct) && Number.isFinite(numeric) && !looksLikeKey) return 'NAT';
+  return null;
+}
+
+module.exports = {
+  defaultNegativeMarking,
+  prepareQuestion,
+  inferQuestionType,
+};

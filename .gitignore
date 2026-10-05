@@ -1,0 +1,5 @@
+node_modules/
+.next/
+.env
+web/.env.local
+*.log
