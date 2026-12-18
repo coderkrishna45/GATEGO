@@ -33,7 +33,7 @@ function sendError(res, error) {
 
   return res.status(status).json({
     success: false,
-    message: error.message || 'Server error',
+    message: status >= 500 && !error.statusCode ? 'Server error' : error.message || 'Server error',
   });
 }
 

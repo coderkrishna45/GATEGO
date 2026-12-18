@@ -1,7 +1,5 @@
-'use client';
-
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 
 function unique(rows, key) {
@@ -9,11 +7,12 @@ function unique(rows, key) {
 }
 
 export default function GenerateForm() {
-  const router = useRouter();
+  const navigate = useNavigate();
+  const [query] = useSearchParams();
   const [rows, setRows] = useState([]);
-  const [subject, setSubject] = useState('');
-  const [chapter, setChapter] = useState('');
-  const [topic, setTopic] = useState('');
+  const [subject, setSubject] = useState(query.get('subject') || '');
+  const [chapter, setChapter] = useState(query.get('chapter') || '');
+  const [topic, setTopic] = useState(query.get('topic') || '');
   const [count, setCount] = useState(20);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -52,6 +51,7 @@ export default function GenerateForm() {
 
   async function onSubmit(event) {
     event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setBusy(true);
     setError('');
     try {
@@ -62,9 +62,14 @@ export default function GenerateForm() {
           chapter: chapter || undefined,
           topic: topic || undefined,
           count: asked,
+          mode: form.get('mode'),
+          yearFrom: Number(form.get('yearFrom')) || undefined,
+          yearTo: Number(form.get('yearTo')) || undefined,
+          difficulty: form.get('difficulty') || undefined,
+          questionTypes: form.getAll('type'),
         },
       });
-      router.push(`/test/${result.data.id}`);
+      navigate(`/test/${result.data.id}`);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -130,6 +135,27 @@ export default function GenerateForm() {
           />
         </div>
       </div>
+      <label className="field section-gap">Practice mode
+        <select name="mode" defaultValue={query.get('mode') === 'WEAK' ? 'WEAK' : 'FRESH'}>
+          <option value="FRESH">Fresh questions first</option>
+          <option value="WEAK">Weak questions first</option>
+          <option value="CUSTOM">Random selection</option>
+        </select>
+      </label>
+      <details className="section-gap">
+        <summary>Year, difficulty and question type</summary>
+        <div className="grid section-gap">
+          <label className="field">From year<input name="yearFrom" type="number" min="1991" /></label>
+          <label className="field">Through year<input name="yearTo" type="number" min="1991" /></label>
+          <label className="field">Difficulty<select name="difficulty">
+            <option value="">Any difficulty</option>
+            {['Easy', 'Medium', 'Hard'].map((value) => <option key={value}>{value}</option>)}
+          </select></label>
+          <fieldset className="check-list"><legend>Question types</legend>
+            {['MCQ', 'MSQ', 'NAT'].map((value) => <label key={value}><input type="checkbox" name="type" value={value} />{value}</label>)}
+          </fieldset>
+        </div>
+      </details>
       <div className="actions">
         <button className="btn btn-primary" type="submit" disabled={!subject || available === 0 || busy}>
           {busy ? 'Building the test…' : `Generate ${deliver || ''} question${deliver === 1 ? '' : 's'}`.trim()}

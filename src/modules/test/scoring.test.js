@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { judge, scoreAttempt } = require('./scoring');
+const { gradeAnswer, judge, scoreAttempt } = require('./scoring');
 
 test('MCQ judges the selected key and treats a blank as unattempted', () => {
   const question = { question_type: 'MCQ', correct_ans: 'B' };
@@ -22,6 +22,30 @@ test('NAT accepts an equivalent numeric string', () => {
   assert.equal(judge(question, '7').isCorrect, true);
   assert.equal(judge(question, '7.0').isCorrect, true);
   assert.equal(judge(question, '8').isCorrect, false);
+});
+
+test('single-answer grading matches the marks stored by a timed test', () => {
+  const cases = [
+    [{ question_type: 'MCQ', correct_ans: 'A', marks: 2, negative_marking: 2 / 3 }, 'B', -0.67],
+    [{ question_type: 'MSQ', correct_ans: ['A', 'C'], marks: 2, negative_marking: 1 }, ['C', 'A'], 2],
+    [{ question_type: 'MSQ', correct_ans: ['A', 'C'], marks: 2, negative_marking: 1 }, ['A'], 0],
+    [{ question_type: 'NAT', correct_ans: { min: 4.9, max: 5.1 }, marks: 1 }, '5.1', 1],
+  ];
+  for (const [question, selected, expected] of cases) {
+    const attempt = { questions: [{ ...question, questionId: 'q1' }], answers: [{ questionId: 'q1', selected }] };
+    const graded = gradeAnswer(question, selected);
+    scoreAttempt(attempt);
+    assert.equal(graded.isCorrect, attempt.answers[0].isCorrect);
+    assert.equal(attempt.answers[0].marksAwarded, expected);
+  }
+});
+
+test('NAT ranges include both endpoints and reject values outside the range', () => {
+  const question = { question_type: 'NAT', correct_ans: { min: -1.5, max: 2.5 } };
+  assert.equal(judge(question, '-1.5').isCorrect, true);
+  assert.equal(judge(question, '2.5').isCorrect, true);
+  assert.equal(judge(question, '2.50001').isCorrect, false);
+  assert.equal(judge(question, 'text').isCorrect, false);
 });
 
 test('score subtracts negative marks only for attempted wrong MCQs', () => {

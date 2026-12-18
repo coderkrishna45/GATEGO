@@ -3,11 +3,15 @@ const Question = require('./question.model');
 const { classifyQuestion } = require('../ai/classifier.service');
 const { prepareQuestion, inferQuestionType, defaultNegativeMarking } = require('./answers');
 const { fail, sendError } = require('../../utils/http');
+const { isFigureUrl } = require('./figure-storage');
+
+const figureUrl = z.string().trim().refine(isFigureUrl, 'Enter an HTTP(S) image URL or upload an image');
+const images = z.array(figureUrl).max(20);
 
 const optionSchema = z.object({
   key: z.string().min(1),
   text: z.string().optional().default(''),
-  image_url: z.string().optional(),
+  image_url: figureUrl.optional(),
 });
 
 const taxonomySchema = z.object({
@@ -21,7 +25,8 @@ const taxonomySchema = z.object({
 const CreateSchema = z.object({
   content: z.object({
     text: z.string().min(1),
-    image_url: z.array(z.string()).optional(),
+    image_url: images.optional(),
+    image_urls: images.optional(),
   }),
   question_type: z.enum(['MCQ', 'MSQ', 'NAT']),
   options: z.array(optionSchema).optional().default([]),
@@ -39,7 +44,8 @@ const CreateSchema = z.object({
 const UpdateSchema = z.object({
   content: z.object({
     text: z.string().min(1).optional(),
-    image_url: z.array(z.string()).optional(),
+    image_url: images.optional(),
+    image_urls: images.optional(),
   }).optional(),
   question_type: z.enum(['MCQ', 'MSQ', 'NAT']).optional(),
   options: z.array(optionSchema).optional(),
@@ -56,6 +62,7 @@ const UpdateSchema = z.object({
 
 const IngestSchema = z.object({
   text: z.string().min(1),
+  images: images.optional(),
   options: z.array(optionSchema).optional().default([]),
   correct_ans: z.any(),
   year: z.number().int(),
@@ -115,20 +122,23 @@ exports.getQuestion = async (req, res) => {
   }
 };
 
-exports.updateQuestion = async (req, res) => {
+async function updateQuestion(req, res, markReviewed = false) {
   try {
     const patch = UpdateSchema.parse(req.body);
     const question = await Question.findById(req.params.id);
     if (!question) throw fail(404, 'Question not found');
+    if (markReviewed && question.status !== 'PENDING_REVIEW') throw fail(409, 'This question is no longer pending');
 
     const current = question.toObject();
+    const updatedImages = patch.content?.image_urls ?? patch.content?.image_url;
     const merged = {
       ...current,
       ...patch,
-      content: { ...current.content, ...(patch.content || {}) },
+      content: { ...current.content, ...patch.content, ...(updatedImages && { image_urls: updatedImages }) },
       taxonomy: { ...current.taxonomy, ...(patch.taxonomy || {}) },
       options: patch.options !== undefined ? patch.options : current.options,
       correct_ans: patch.correct_ans !== undefined ? patch.correct_ans : current.correct_ans,
+      negative_marking: patch.negative_marking ?? ((patch.marks || patch.question_type) ? undefined : current.negative_marking),
     };
 
     const prepared = prepareQuestion(merged);
@@ -142,15 +152,25 @@ exports.updateQuestion = async (req, res) => {
     question.year = prepared.year;
     question.paper = prepared.paper;
     question.taxonomy = prepared.taxonomy;
-    question.status = prepared.status;
+    question.status = markReviewed ? 'PENDING_REVIEW' : prepared.status;
     question.origin = prepared.origin;
+    if (markReviewed) {
+      question.$where = { status: 'PENDING_REVIEW', updatedAt: current.updatedAt ?? null };
+      question.reviewFlags = [];
+    }
     await question.save();
 
     res.status(200).json({ success: true, data: question });
   } catch (error) {
+    if (markReviewed && ['DocumentNotFoundError', 'VersionError'].includes(error.name)) {
+      return sendError(res, fail(409, 'This question changed while you were editing. Open it again before marking it reviewed'));
+    }
     sendError(res, error);
   }
-};
+}
+
+exports.updateQuestion = (req, res) => updateQuestion(req, res);
+exports.markReviewed = (req, res) => updateQuestion(req, res, true);
 
 exports.deleteQuestion = async (req, res) => {
   try {
@@ -170,7 +190,7 @@ exports.ingestQuestion = async (req, res) => {
     const questionType = body.question_type || aiResult.question_type;
     const marks = body.marks || aiResult.suggested_marks;
     const base = {
-      content: { text: body.text },
+      content: { text: body.text, image_url: body.images },
       options: body.options,
       correct_ans: body.correct_ans,
       year: body.year,

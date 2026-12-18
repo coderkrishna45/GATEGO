@@ -1,12 +1,22 @@
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const API = import.meta.env.VITE_API_URL || '';
+export const SESSION_KEY = 'gatego-session';
+
+export function figureUrl(url) {
+  return url.startsWith('/uploads/figures/') ? `${API}${url}` : url;
+}
 
 export async function api(path, { method = 'GET', body } = {}) {
   let response;
+  const token = sessionStorage.getItem(SESSION_KEY);
+  const multipart = body instanceof FormData;
+  const headers = {};
+  if (body && !multipart) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
   try {
     response = await fetch(`${API}${path}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers,
+      body: multipart ? body : body ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new Error('Cannot reach the API. Start it with npm run dev in the project root.');
@@ -20,7 +30,13 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
 
   if (!response.ok || data?.success === false) {
-    throw new Error(data?.message || `Request failed (${response.status})`);
+    const error = new Error(data?.message || `Request failed (${response.status})`);
+    error.status = response.status;
+    if (response.status === 401 && token && !path.endsWith('/login') && sessionStorage.getItem(SESSION_KEY) === token) {
+      sessionStorage.removeItem(SESSION_KEY);
+      window.dispatchEvent(new Event('gatego-session-expired'));
+    }
+    throw error;
   }
 
   return data;

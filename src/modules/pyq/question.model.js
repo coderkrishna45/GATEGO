@@ -3,7 +3,8 @@ const mongoose  = require('mongoose');
 const QuestionSchema = new mongoose.Schema({
     content:{
         text:String,
-        image_url:[{type:String}]
+        image_url:[{type:String}],
+        image_urls:{ type: [String], default: undefined }
     },
     question_type:{
         type:String,
@@ -19,8 +20,10 @@ const QuestionSchema = new mongoose.Schema({
     ],
     correct_ans:{
         type:mongoose.Schema.Types.Mixed,
-        required:true,
+        required: function () { return this.status === 'PUBLISHED'; },
     },
+    explanation: String,
+    notes: String,
     marks:{
         type:Number,
         enum:[1,2],
@@ -30,6 +33,11 @@ const QuestionSchema = new mongoose.Schema({
     exam: { type: String, default: 'GATE' },
     year: { type: Number, required: true },
     paper: { type: String, required: true },
+    paperSet: String,
+    section: { type: String, enum: ['GA', 'CS'] },
+    questionNumber: Number,
+    sourceKey: { type: String, unique: true, sparse: true },
+    reviewFlags: [String],
     taxonomy: {
       subject: { type: String, required: true, index: true },
       chapter: { type: String, required: true, index: true },
@@ -60,6 +68,9 @@ QuestionSchema.index({
   'taxonomy.topic': 1,
   status: 1,
 });
+
+QuestionSchema.index({ status: 1, 'taxonomy.subject': 1, year: 1, 'taxonomy.difficulty': 1, question_type: 1 });
+QuestionSchema.index({ status: 1, year: -1, _id: 1 });
 
 QuestionSchema.index({
   status: 1,

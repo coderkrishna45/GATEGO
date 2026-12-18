@@ -33,7 +33,9 @@ export function sourceLabel(question) {
   if (question?.origin === 'SAMPLE') return 'Sample';
   const paper = question?.paper ? ` ${question.paper}` : '';
   const year = question?.year ? ` ${question.year}` : '';
-  return `GATE${paper}${year}`.trim();
+  const session = question?.paperSet ? ` · ${question.paperSet}` : '';
+  const original = question?.questionNumber ? ` · ${question.section || ''} Q${question.questionNumber}` : '';
+  return `GATE${paper}${year}${session}${original}`.trim();
 }
 
 export function defaultNegative(questionType, marks) {

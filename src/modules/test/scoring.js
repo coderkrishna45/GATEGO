@@ -27,7 +27,7 @@ function judge(question, selected) {
     const correct = Array.isArray(question.correct_ans)
       ? question.correct_ans[0]
       : question.correct_ans;
-    const normalized = String(Array.isArray(selected) ? selected[0] : selected).trim();
+    const normalized = Array.isArray(selected) ? selected.join(',') : String(selected).trim();
     return {
       attempted: normalized !== '',
       isCorrect: normalized !== '' && normalized === String(correct).trim(),
@@ -52,15 +52,28 @@ function judge(question, selected) {
   const normalizedText = typeof raw === 'number' ? String(raw) : String(raw).trim();
   const givenNumber = Number(normalizedText);
   const correctNumber = Number(correctRaw);
-  const isCorrect = Number.isFinite(givenNumber) && Number.isFinite(correctNumber)
-    ? Math.abs(givenNumber - correctNumber) < 1e-6
-    : normalizedText === String(correctRaw).trim();
+  let isCorrect = false;
+  if (normalizedText && Number.isFinite(givenNumber)) {
+    if (correctRaw && typeof correctRaw === 'object') {
+      isCorrect = givenNumber >= correctRaw.min && givenNumber <= correctRaw.max;
+    } else {
+      isCorrect = Number.isFinite(correctNumber) && Math.abs(givenNumber - correctNumber) < 1e-6;
+    }
+  }
 
   return {
     attempted: true,
     isCorrect,
     normalized: Number.isFinite(givenNumber) ? givenNumber : normalizedText,
   };
+}
+
+function gradeAnswer(question, selected) {
+  const judged = judge(question, selected);
+  let marksAwarded = 0;
+  if (judged.attempted && judged.isCorrect) marksAwarded = Number(question.marks);
+  if (judged.attempted && !judged.isCorrect && question.question_type === 'MCQ') marksAwarded = -Number(question.negative_marking || 0);
+  return { ...judged, marksAwarded };
 }
 
 function scoreAttempt(attempt) {
@@ -79,11 +92,8 @@ function scoreAttempt(attempt) {
   for (const question of attempt.questions) {
     maximum += Number(question.marks);
     const existing = previous.get(String(question.questionId));
-    const judged = judge(question, existing?.selected);
-    let marksAwarded = 0;
-    if (judged.attempted && judged.isCorrect) marksAwarded = Number(question.marks);
-    if (judged.attempted && !judged.isCorrect) marksAwarded = -Number(question.negative_marking || 0);
-    marksAwarded = round2(marksAwarded);
+    const judged = gradeAnswer(question, existing?.selected);
+    const { marksAwarded } = judged;
     obtained += marksAwarded;
 
     if (!judged.attempted) unattempted += 1;
@@ -96,7 +106,8 @@ function scoreAttempt(attempt) {
       markedForReview: Boolean(existing?.markedForReview),
       attempted: judged.attempted,
       isCorrect: judged.attempted ? judged.isCorrect : false,
-      marksAwarded,
+      marksAwarded: round2(marksAwarded),
+      timeTakenSeconds: existing?.timeTakenSeconds || 0,
     });
 
     const topicName = question.taxonomy?.topic || 'General';
@@ -153,4 +164,4 @@ function scoreAttempt(attempt) {
   };
 }
 
-module.exports = { judge, scoreAttempt, round2 };
+module.exports = { judge, gradeAnswer, scoreAttempt, round2 };

@@ -6,6 +6,7 @@ const QuestionSnapshotSchema = new mongoose.Schema({
   content: {
     text: String,
     image_url: [String],
+    image_urls: { type: [String], default: undefined },
   },
   options: [{
     key: String,
@@ -17,6 +18,9 @@ const QuestionSnapshotSchema = new mongoose.Schema({
   negative_marking: Number,
   year: Number,
   paper: String,
+  paperSet: String,
+  section: String,
+  questionNumber: Number,
   correct_ans: mongoose.Schema.Types.Mixed,
   taxonomy: {
     subject: String,
@@ -35,14 +39,21 @@ const AnswerSchema = new mongoose.Schema({
   attempted: Boolean,
   isCorrect: Boolean,
   marksAwarded: Number,
+  timeTakenSeconds: Number,
 }, { _id: false });
 
 const AttemptSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  mode: { type: String, enum: ['FRESH', 'WEAK', 'INCORRECT_RETRY', 'CUSTOM'], default: 'FRESH' },
   filters: {
     subject: { type: String, default: '' },
     chapter: { type: String, default: '' },
     topic: { type: String, default: '' },
     count: Number,
+    yearFrom: Number,
+    yearTo: Number,
+    difficulty: String,
+    questionTypes: [String],
   },
   requested: Number,
   durationSeconds: Number,
@@ -80,6 +91,9 @@ const AttemptSchema = new mongoose.Schema({
     maximum: Number,
     accuracy: Number,
   }],
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
+
+AttemptSchema.index({ userId: 1, status: 1, submittedAt: -1 });
+AttemptSchema.index({ userId: 1, startedAt: -1, _id: -1 });
 
 module.exports = mongoose.model('Attempt', AttemptSchema);

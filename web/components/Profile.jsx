@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { api } from '../lib/api';
+import { formatMarks } from '../lib/format';
+import { useAuth } from './Auth';
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const modeLabels = { FRESH: 'Fresh', WEAK: 'Weak topics', INCORRECT_RETRY: 'Incorrect retry', CUSTOM: 'Custom' };
+
+export default function Profile() {
+  const { user } = useAuth();
+  const [query, setQuery] = useSearchParams();
+  const requested = Number(query.get('page'));
+  const page = Number.isInteger(requested) && requested > 0 && requested <= 100000 ? requested : 1;
+  const [summary, setSummary] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [historyError, setHistoryError] = useState('');
+  const [progressError, setProgressError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api('/api/v1/analytics/summary').then(({ data }) => { if (active) setSummary(data); })
+      .catch((error) => { if (active) setProgressError(error.message); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setHistoryError('');
+    api('/api/v1/tests?page=' + page).then(({ data }) => { if (active) setHistory(data); })
+      .catch((error) => { if (active) setHistoryError(error.message); });
+    return () => { active = false; };
+  }, [page]);
+
+  const weakTopics = (summary?.topics || []).filter((topic) => topic.accuracy !== null && topic.weakness > 0)
+    .sort((a, b) => b.weakness - a.weakness || b.attempts - a.attempts).slice(0, 5);
+  const current = history?.page === page ? history : null;
+
+  return <main className="wrap stack">
+    <header>
+      <h1>{user.name}</h1>
+      <p className="meta">{user.email}</p>
+    </header>
+    {summary && <div className="grid">
+      <div className="stat">Tests completed<b>{summary.overall.completed}</b></div>
+      <div className="stat">Accuracy on answered questions<b>{summary.overall.accuracy === null ? '—' : summary.overall.accuracy + '%'}</b></div>
+    </div>}
+    <section className="card">
+      <h2>Topics to revisit</h2>
+      {progressError ? <p role="alert" className="error">{progressError}</p> : !summary ? <p>Loading weak topics…</p> : weakTopics.length ? (
+        <ul className="concept-topics">{weakTopics.map(({ subject, chapter, topic, accuracy }) => <li key={JSON.stringify([subject, chapter, topic])}>
+          <Link to={'/?' + new URLSearchParams({ subject, chapter, topic, mode: 'WEAK' })}>{topic}</Link>
+          <span className="meta">{subject} / {chapter} · {accuracy}% accuracy</span>
+        </li>)}</ul>
+      ) : <p className="meta">Weak topics appear after you miss questions in direct practice or a completed test.</p>}
+      <Link className="btn" to="/analytics">View full progress</Link>
+    </section>
+    <section className="card" aria-busy={!current && !historyError}>
+      <h2>Test history</h2>
+      {historyError ? <p role="alert" className="error">{historyError}</p> : !current ? <p>Loading tests…</p> : <>
+        {current.items.length ? <div className="stack">{current.items.map((test) => {
+          const submitted = test.status === 'SUBMITTED';
+          const subject = [test.filters?.subject, test.filters?.chapter, test.filters?.topic].filter(Boolean).join(' / ');
+          return <article key={test.id} className="item q-top">
+            <div>
+              <strong>{subject || modeLabels[test.mode] || 'Practice test'}</strong>
+              <div className="meta">{dateFormat.format(new Date(test.submittedAt || test.startedAt))} · {test.questionCount} questions</div>
+            </div>
+            <div className="actions history-actions">
+              {submitted && test.score && <span>{formatMarks(test.score.obtained)} / {formatMarks(test.score.maximum)}</span>}
+              <Link className="btn" to={'/test/' + test.id + (submitted ? '/result' : '')}>{submitted ? 'View result' : 'Resume test'}</Link>
+            </div>
+          </article>;
+        })}</div> : <p className="meta">{current.total ? 'There are no tests on this page.' : 'Your tests will appear here as soon as you start practicing.'}</p>}
+        <div className="actions">
+          {page > 1 && <button className="btn" onClick={() => setQuery({ page: page - 1 })}>Previous page</button>}
+          {page * current.limit < current.total && <button className="btn" onClick={() => setQuery({ page: page + 1 })}>Next page</button>}
+        </div>
+      </>}
+    </section>
+  </main>;
+}

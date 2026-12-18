@@ -1,8 +1,6 @@
 function defaultNegativeMarking(questionType, marks) {
   if (questionType !== 'MCQ') return 0;
-  if (Number(marks) === 1) return 0.33;
-  if (Number(marks) === 2) return 0.67;
-  return 0;
+  return [1, 2].includes(Number(marks)) ? Number(marks) / 3 : 0;
 }
 
 function fail(message) {
@@ -25,6 +23,7 @@ function normalizeAnswer(questionType, options, correct) {
   const keys = new Set(options.map((option) => option.key));
 
   if (questionType === 'MCQ') {
+    if (Array.isArray(correct) && correct.length !== 1) throw fail('Choose exactly one MCQ answer');
     const value = Array.isArray(correct) ? correct[0] : correct;
     const key = String(value ?? '').trim().toUpperCase();
     if (!keys.has(key)) throw fail('MCQ answer must be one of the option keys');
@@ -46,9 +45,15 @@ function normalizeAnswer(questionType, options, correct) {
     return unique;
   }
 
+  if (correct && typeof correct === 'object' && !Array.isArray(correct)) {
+    const { min, max } = correct;
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) throw fail('NAT range needs numeric bounds in ascending order');
+    return { min, max };
+  }
   const raw = Array.isArray(correct) ? correct[0] : correct;
-  const numeric = typeof raw === 'number' ? raw : Number(String(raw ?? '').trim());
-  if (!Number.isFinite(numeric)) throw fail('NAT answer must be a number');
+  const text = String(raw ?? '').trim();
+  const numeric = Number(text);
+  if (!text || !Number.isFinite(numeric)) throw fail('NAT answer must be a number or range');
   return numeric;
 }
 
@@ -63,7 +68,7 @@ function prepareQuestion(input) {
     if (new Set(options.map((option) => option.key)).size !== options.length) {
       throw fail('Option keys must be unique');
     }
-    if (options.some((option) => !option.text)) throw fail('Every option needs text');
+    if (options.some((option) => !option.text && !option.image_url)) throw fail('Every option needs text or an image');
   }
 
   const text = String(input.content?.text || '').trim();
@@ -82,7 +87,7 @@ function prepareQuestion(input) {
   const year = Number(input.year);
   if (!Number.isInteger(year)) throw fail('Year must be a whole number');
 
-  let negative = input.negative_marking;
+  let negative = questionType === 'MCQ' ? input.negative_marking : 0;
   if (negative === undefined || negative === null || negative === '') {
     negative = defaultNegativeMarking(questionType, marks);
   }
@@ -94,7 +99,8 @@ function prepareQuestion(input) {
   return {
     content: {
       text,
-      image_url: Array.isArray(input.content?.image_url) ? input.content.image_url : [],
+      image_urls: input.content?.image_urls ?? input.content?.image_url ?? [],
+      image_url: input.content?.image_urls ?? input.content?.image_url ?? [],
     },
     question_type: questionType,
     options,
@@ -117,6 +123,7 @@ function prepareQuestion(input) {
 }
 
 function inferQuestionType(options, correct) {
+  if (correct && typeof correct === 'object' && !Array.isArray(correct)) return 'NAT';
   const keys = new Set(cleanOptions(options).map((option) => option.key));
   const list = Array.isArray(correct) ? correct : [correct];
   const asKeys = list

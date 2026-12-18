@@ -1,8 +1,8 @@
-'use client';
-
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
+import MathText from './MathText';
+import { FigureImages } from './FigureImages';
 import { formatClock, formatMarks, isAnswered, sourceLabel } from '../lib/format';
 
 function toPayload(map) {
@@ -10,11 +10,12 @@ function toPayload(map) {
     questionId,
     selected: value.selected ?? null,
     markedForReview: Boolean(value.markedForReview),
+    timeTakenSeconds: value.timeTakenSeconds || 0,
   }));
 }
 
 export default function TestRunner({ id }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [test, setTest] = useState(null);
   const [answers, setAnswers] = useState({});
   const [index, setIndex] = useState(0);
@@ -26,6 +27,14 @@ export default function TestRunner({ id }) {
   const answersRef = useRef({});
   const submittedRef = useRef(false);
   const saveTimer = useRef(null);
+  const saveRequest = useRef(Promise.resolve());
+  const questionClock = useRef(null);
+  const deadline = useRef(null);
+
+  function syncClock(seconds) {
+    deadline.current = Date.now() + seconds * 1000;
+    setRemaining(seconds);
+  }
 
   useEffect(() => {
     let ignore = false;
@@ -33,7 +42,7 @@ export default function TestRunner({ id }) {
       .then((result) => {
         if (ignore) return;
         if (result.data.status === 'SUBMITTED') {
-          router.replace(`/test/${id}/result`);
+          navigate(`/test/${id}/result`, { replace: true });
           return;
         }
         const map = {};
@@ -41,11 +50,12 @@ export default function TestRunner({ id }) {
           map[answer.questionId] = {
             selected: answer.selected,
             markedForReview: Boolean(answer.markedForReview),
+            timeTakenSeconds: answer.timeTakenSeconds,
           };
         }
         answersRef.current = map;
         setAnswers(map);
-        setRemaining(result.data.remainingSeconds);
+        syncClock(result.data.remainingSeconds);
         setTest(result.data);
       })
       .catch((err) => {
@@ -54,13 +64,11 @@ export default function TestRunner({ id }) {
     return () => {
       ignore = true;
     };
-  }, [id, router]);
+  }, [id, navigate]);
 
   useEffect(() => {
     if (!test) return undefined;
-    const timer = setInterval(() => {
-      setRemaining((value) => (value === null ? value : Math.max(0, value - 1)));
-    }, 1000);
+    const timer = setInterval(() => setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000))), 500);
     return () => clearInterval(timer);
   }, [test]);
 
@@ -69,6 +77,8 @@ export default function TestRunner({ id }) {
     const question = test.questions[index];
     if (!question) return;
     setVisited((current) => (current.includes(question.id) ? current : [...current, question.id]));
+    questionClock.current = { id: question.id, started: Date.now() };
+    return () => recordQuestionTime();
   }, [test, index]);
 
   useEffect(() => {
@@ -77,16 +87,18 @@ export default function TestRunner({ id }) {
       api(`/api/v1/tests/${id}`)
         .then((result) => {
           if (result.data.status === 'SUBMITTED') {
-            router.replace(`/test/${id}/result`);
+            navigate(`/test/${id}/result`, { replace: true });
             return;
           }
-          setRemaining(result.data.remainingSeconds);
+          syncClock(result.data.remainingSeconds);
         })
         .catch(() => {});
     }
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [id, router]);
+  }, [id, navigate]);
+
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
 
   useEffect(() => {
     function onKey(event) {
@@ -111,10 +123,11 @@ export default function TestRunner({ id }) {
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       if (submittedRef.current) return;
-      api(`/api/v1/tests/${id}`, {
-        method: 'PATCH',
-        body: { answers: toPayload(answersRef.current) },
-      }).catch(() => {});
+      saveRequest.current = saveRequest.current.then(async () => {
+        if (submittedRef.current) return;
+        await api(`/api/v1/tests/${id}`, { method: 'PATCH', body: { answers: toPayload(answersRef.current) } });
+        setError('');
+      }).catch((error) => { if (!submittedRef.current) setError(error.message); });
     }, 350);
   }
 
@@ -126,6 +139,16 @@ export default function TestRunner({ id }) {
     });
   }
 
+  function recordQuestionTime() {
+    const current = questionClock.current;
+    if (!current) return;
+    const previous = answersRef.current[current.id] || {};
+    answersRef.current = { ...answersRef.current, [current.id]: {
+      ...previous, timeTakenSeconds: (previous.timeTakenSeconds || 0) + Math.floor((Date.now() - current.started) / 1000),
+    } };
+    questionClock.current = { ...current, started: Date.now() };
+  }
+
   async function submit() {
     if (submittedRef.current) return;
     submittedRef.current = true;
@@ -133,11 +156,13 @@ export default function TestRunner({ id }) {
     setConfirming(false);
     clearTimeout(saveTimer.current);
     try {
+      recordQuestionTime();
+      await saveRequest.current;
       await api(`/api/v1/tests/${id}/submit`, {
         method: 'POST',
         body: { answers: toPayload(answersRef.current) },
       });
-      router.push(`/test/${id}/result`);
+      navigate(`/test/${id}/result`);
     } catch (err) {
       submittedRef.current = false;
       setSubmitting(false);
@@ -207,7 +232,8 @@ export default function TestRunner({ id }) {
           </div>
         </div>
 
-        <h1 className="prompt">{question.content?.text}</h1>
+        <MathText className="prompt" text={question.content?.text} />
+        <FigureImages content={question.content} />
 
         {question.question_type === 'NAT' ? (
           <div className="field">
@@ -226,25 +252,31 @@ export default function TestRunner({ id }) {
                 ? Array.isArray(selected) && selected.includes(option.key)
                 : selected === option.key;
               return (
-                <button
-                  key={option.key}
-                  type="button"
-                  className={`choice${active ? ' selected' : ''}`}
-                  onClick={() => {
-                    if (question.question_type === 'MSQ') {
-                      const list = Array.isArray(selected) ? selected : [];
-                      const next = list.includes(option.key)
-                        ? list.filter((key) => key !== option.key)
-                        : [...list, option.key];
-                      writeAnswer(question.id, { selected: next });
-                      return;
-                    }
-                    writeAnswer(question.id, { selected: selected === option.key ? null : option.key });
-                  }}
-                >
+                <div key={option.key} className={`choice${active ? ' selected' : ''}`}>
+                  <button
+                    type="button"
+                    className="choice-hit"
+                    aria-pressed={active}
+                    aria-labelledby={'choice-' + option.key}
+                    onClick={() => {
+                      if (question.question_type === 'MSQ') {
+                        const list = Array.isArray(selected) ? selected : [];
+                        const next = list.includes(option.key)
+                          ? list.filter((key) => key !== option.key)
+                          : [...list, option.key];
+                        writeAnswer(question.id, { selected: next });
+                        return;
+                      }
+                      writeAnswer(question.id, { selected: selected === option.key ? null : option.key });
+                    }}
+                  />
                   <span className="key">{option.key}</span>
-                  <span>{option.text}</span>
-                </button>
+                  <div id={'choice-' + option.key} className="choice-body">
+                    <span className="sr-only">Option {option.key}</span>
+                    <MathText text={option.text} />
+                    <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
+                  </div>
+                </div>
               );
             })}
           </div>
