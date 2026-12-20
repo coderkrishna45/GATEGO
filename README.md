@@ -1,4 +1,6 @@
-# GATEGO
+# GATEGO 
+
+#liveLink - https://gatego.onrender.com/login
 
 GATEGO is a GATE CS question bank with untimed practice, timed mock tests, and topic-wise progress. Admins can import question papers and answer keys with Gemini, review the extracted questions, and publish them to the bank.
 
