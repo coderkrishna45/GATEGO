@@ -628,3 +628,13 @@ summary { cursor: pointer; }
   .q-top, .q-bottom { align-items: flex-start; flex-direction: column; }
   .option-row { grid-template-columns: 1fr; }
 }
+
+
+.subject-picker-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.subject-picker-heading .btn { padding: 7px 11px; font-size: 13px; }
+.subject-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 8px; }
+.subject-option { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); cursor: pointer; }
+.subject-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.subject-option input { width: auto; margin: 0; accent-color: var(--accent); }
+.timer-warning { margin-top: 16px; margin-bottom: 0; }
+@media (max-width: 700px) { .subject-picker { grid-template-columns: 1fr; } }

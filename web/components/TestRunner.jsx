@@ -227,11 +227,12 @@ export default function TestRunner({ id }) {
             </div>
             <p className="meta" style={{ marginBottom: 0 }}>{path}</p>
           </div>
-          <div className={`timer${remaining !== null && remaining < 60 ? ' low' : ''}`} aria-live="polite">
+          <div className={`timer${remaining !== null && remaining <= 300 ? ' low' : ''}`} aria-live="polite">
             {formatClock(remaining || 0)}
           </div>
         </div>
 
+        {remaining > 0 && remaining <= 300 && <p className="banner timer-warning">5-minute warning: your test will be submitted automatically when the timer reaches zero.</p>}
         <MathText className="prompt" text={question.content?.text} />
         <FigureImages content={question.content} />
 
