@@ -50,7 +50,6 @@ async function uploadCloudFigure(buffer, hash, format) {
     body = await response.text();
     if (!response.ok) throw new Error('Cloudinary rejected the upload');
     const asset = JSON.parse(body);
-    // A repeat upload can report that the same content-addressed asset already exists.
     if (!asset?.existing && asset?.public_id !== params.public_id) throw new Error('Unexpected Cloudinary upload response');
     return asset.secure_url?.startsWith('https://') ? asset.secure_url : cloudFigureUrl(hash, format);
   } catch (error) {

@@ -121,7 +121,6 @@ async function recordAnswer(userId, questionId, grade, seconds) {
     await UserQuestionProgress.updateOne(match, update, { upsert: true });
   } catch (error) {
     if (error.code !== 11000) throw error;
-    // Another first submission created the unique user/question row.
     await UserQuestionProgress.updateOne(match, update);
   }
 }

@@ -6,7 +6,8 @@ const { promisify } = require('node:util');
 const { saveFigure } = require('../pyq/figure-storage');
 
 const run = promisify(execFile);
-const padding = 10;
+const basePadding = 10;
+const extraPadding = 0.05;
 const maxPagePixels = 2400;
 
 function poppler(program, args, encoding = 'utf8') {
@@ -25,9 +26,57 @@ function pageDimensions(info) {
   return sizes;
 }
 
+function validBox(box) {
+  return Array.isArray(box) && box.length === 4
+    && box.every((edge) => Number.isFinite(edge) && edge >= 0 && edge <= 1000)
+    && box[2] > box[0] && box[3] > box[1];
+}
+
+function paddedFigureBounds(box, neighbors = []) {
+  if (!validBox(box)) return null;
+  const [yMin, xMin, yMax, xMax] = box;
+  const yPadding = basePadding + (yMax - yMin + 2 * basePadding) * extraPadding;
+  const xPadding = basePadding + (xMax - xMin + 2 * basePadding) * extraPadding;
+  const paddedTop = Math.max(0, yMin - yPadding);
+  const paddedLeft = Math.max(0, xMin - xPadding);
+  const paddedBottom = Math.min(1000, yMax + yPadding);
+  const paddedRight = Math.min(1000, xMax + xPadding);
+  let top = paddedTop;
+  let left = paddedLeft;
+  let bottom = paddedBottom;
+  let right = paddedRight;
+
+  for (const neighbor of neighbors) {
+    const [otherTop, otherLeft, otherBottom, otherRight] = neighbor;
+    if (otherBottom > paddedTop && otherTop < paddedBottom) {
+      if (otherRight <= xMin) left = Math.max(left, (otherRight + xMin) / 2);
+      if (otherLeft >= xMax) right = Math.min(right, (otherLeft + xMax) / 2);
+    }
+    if (otherRight > paddedLeft && otherLeft < paddedRight) {
+      if (otherBottom <= yMin) top = Math.max(top, (otherBottom + yMin) / 2);
+      if (otherTop >= yMax) bottom = Math.min(bottom, (otherTop + yMax) / 2);
+    }
+  }
+  return [top, left, bottom, right];
+}
+
+function indexFiguresByPage(rows) {
+  const bounds = new Map();
+  for (const row of rows) {
+    for (const figure of [row, ...row.options]) {
+      if (!validBox(figure.figure_bbox)) continue;
+      const page = figure.page_number ?? row.page_number;
+      if (!page) continue;
+      if (!bounds.has(page)) bounds.set(page, []);
+      bounds.get(page).push(figure.figure_bbox);
+    }
+  }
+  return bounds;
+}
+
 async function attachFigures(paper, rows) {
-  const hasFigures = rows.some((row) => row.figure_bbox || row.options.some((option) => option.figure_bbox));
-  const folder = hasFigures ? await mkdtemp(path.join(tmpdir(), 'gatego-pdf-')) : null;
+  const bounds = indexFiguresByPage(rows);
+  const folder = bounds.size ? await mkdtemp(path.join(tmpdir(), 'gatego-pdf-')) : null;
   const file = folder && path.join(folder, 'paper.pdf');
   let pages = new Map();
   try {
@@ -43,17 +92,17 @@ async function attachFigures(paper, rows) {
 
     async function crop(pageNumber, box) {
       const size = pages.get(pageNumber);
-      if (!size || !box) return undefined;
-      const [yMin, xMin, yMax, xMax] = box;
-      if (yMax <= yMin || xMax <= xMin) return undefined;
+      const cropBounds = size && paddedFigureBounds(box, bounds.get(pageNumber));
+      if (!cropBounds) return undefined;
+      const [top, left, bottom, right] = cropBounds;
       const dpi = Math.max(1, Math.min(240, Math.floor(72 * maxPagePixels / Math.max(...size))));
       const [width, height] = size.map((points) => Math.ceil(points * dpi / 72));
-      const x = Math.floor(Math.max(0, xMin - padding) * width / 1000);
-      const y = Math.floor(Math.max(0, yMin - padding) * height / 1000);
-      const right = Math.ceil(Math.min(1000, xMax + padding) * width / 1000);
-      const bottom = Math.ceil(Math.min(1000, yMax + padding) * height / 1000);
+      const x = Math.floor(left * width / 1000);
+      const y = Math.floor(top * height / 1000);
+      const cropWidth = Math.ceil(right * width / 1000) - x;
+      const cropHeight = Math.ceil(bottom * height / 1000) - y;
       try {
-        const { stdout } = await poppler('pdftoppm', ['-f', pageNumber, '-l', pageNumber, '-singlefile', '-cropbox', '-r', dpi, '-x', x, '-y', y, '-W', right - x, '-H', bottom - y, '-png', file].map(String), 'buffer');
+        const { stdout } = await poppler('pdftoppm', ['-f', pageNumber, '-l', pageNumber, '-singlefile', '-cropbox', '-r', dpi, '-x', x, '-y', y, '-W', cropWidth, '-H', cropHeight, '-png', file].map(String), 'buffer');
         return await saveFigure(stdout);
       } catch (error) {
         console.warn('PDF figure crop failed on page', pageNumber, error.code || error.name);
@@ -86,4 +135,4 @@ async function attachFigures(paper, rows) {
   }
 }
 
-module.exports = { attachFigures };
+module.exports = { attachFigures, paddedFigureBounds };

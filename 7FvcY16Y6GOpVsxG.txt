@@ -1,5 +1,0 @@
-7FvcY16Y6GOpVsxG
-
-mongodb+srv://messmesh_demo_user:7FvcY16Y6GOpVsxG@mess1.hsbxhpa.mongodb.net/messmesh_demo
-
-mongodb+srv://bk1234july_db_user:1598632Qwer%40@mess1.hsbxhpa.mongodb.net/messmesh?retryWrites=true&w=majority&appName=Mess1

@@ -1,9 +1,13 @@
 node_modules/
-.next/
 web/dist/
 .gatego-local/
+.gatego-private/
+questionAndAns/
 uploads/figures/
 .env
 .env.*
 !.env.example
 *.log
+Ai.md
+7FvcY16Y6GOpVsxG.txt
+gatedrive.tech.txt

@@ -22,7 +22,7 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed": "node src/seed/seed.js",
-    "test": "node --test src/modules/test/scoring.test.js",
+    "test": "node --test src/modules/test/scoring.test.js src/modules/ai/pdf-figures.test.js",
     "web": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
     "admin:promote": "node src/modules/auth/promote-admin.js",
