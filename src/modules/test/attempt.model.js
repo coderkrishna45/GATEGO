@@ -47,9 +47,11 @@ const AttemptSchema = new mongoose.Schema({
   mode: { type: String, enum: ['FRESH', 'WEAK', 'INCORRECT_RETRY', 'CUSTOM'], default: 'FRESH' },
   filters: {
     subject: { type: String, default: '' },
+    subjects: { type: [String], default: [] },
     chapter: { type: String, default: '' },
     topic: { type: String, default: '' },
     count: Number,
+    durationMinutes: Number,
     yearFrom: Number,
     yearTo: Number,
     difficulty: String,

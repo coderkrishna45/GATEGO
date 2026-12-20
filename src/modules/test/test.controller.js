@@ -4,19 +4,22 @@ const Attempt = require('./attempt.model');
 const { scoreAttempt } = require('./scoring');
 const { fail, sendError } = require('../../utils/http');
 const { getQuestionProgress } = require('./progress');
+const { allocateSubjectCounts } = require('./subject-allocation');
 
 const GenerateSchema = z.object({
   subject: z.string().trim().min(1).optional(),
+  subjects: z.array(z.string().trim().min(1)).min(1).max(30).optional(),
   chapter: z.string().trim().min(1).optional(),
   topic: z.string().trim().min(1).optional(),
-  count: z.coerce.number().int().min(1).max(50).default(20),
+  count: z.coerce.number().int().min(1).max(65).default(20),
+  durationMinutes: z.coerce.number().int().min(1).max(180).default(60),
   mode: z.enum(['FRESH', 'WEAK', 'INCORRECT_RETRY', 'CUSTOM']).default('FRESH'),
   sourceAttemptId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   yearFrom: z.number().int().min(1991).optional(),
   yearTo: z.number().int().min(1991).optional(),
   difficulty: z.enum(['Easy', 'Medium', 'Hard']).optional(),
   questionTypes: z.array(z.enum(['MCQ', 'MSQ', 'NAT'])).max(3).optional(),
-}).refine((value) => value.mode === 'INCORRECT_RETRY' ? value.sourceAttemptId : value.subject || value.chapter || value.topic, {
+}).refine((value) => value.mode === 'INCORRECT_RETRY' ? value.sourceAttemptId : value.subjects?.length || value.subject || value.chapter || value.topic, {
   message: 'Choose a subject, chapter, topic, or a completed test to retry',
 }).refine((value) => !value.yearFrom || !value.yearTo || value.yearFrom <= value.yearTo, 'Start year must be before or equal to end year');
 
@@ -24,14 +27,12 @@ const AnswerSchema = z.object({
   questionId: z.string().min(1),
   selected: z.union([z.string().max(100), z.number(), z.array(z.string().max(20)).max(10), z.null()]).optional(),
   markedForReview: z.boolean().optional(),
-  timeTakenSeconds: z.number().int().min(0).max(9000).optional(),
+  timeTakenSeconds: z.number().int().min(0).max(10800).optional(),
 });
 
 const ProgressSchema = z.object({
-  answers: z.array(AnswerSchema).max(50),
+  answers: z.array(AnswerSchema).max(65),
 });
-
-const SECONDS_PER_QUESTION = 3 * 60;
 
 function presentAttempt(attempt) {
   const data = attempt.toObject();
@@ -122,6 +123,15 @@ function applyAnswers(attempt, incoming) {
   attempt.answers = [...map.values()];
 }
 
+function shuffle(items) {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swap]] = [result[swap], result[index]];
+  }
+  return result;
+}
+
 async function pickQuestions(parsed, userId) {
   if (parsed.mode === 'INCORRECT_RETRY') {
     const source = await Attempt.findOne({ _id: parsed.sourceAttemptId, userId, status: 'SUBMITTED' });
@@ -130,30 +140,51 @@ async function pickQuestions(parsed, userId) {
     return source.questions.filter((question) => wrong.has(String(question.questionId))).map((question) => ({ ...question.toObject(), _id: question.questionId })).slice(0, parsed.count);
   }
 
+  const selectedSubjects = [...new Set(parsed.subjects?.length ? parsed.subjects : (parsed.subject ? [parsed.subject] : []))];
   const match = { status: 'PUBLISHED' };
-  for (const field of ['subject', 'chapter', 'topic', 'difficulty']) {
-    if (parsed[field]) match[`taxonomy.${field}`] = parsed[field];
+  if (selectedSubjects.length === 1) match['taxonomy.subject'] = selectedSubjects[0];
+  else if (selectedSubjects.length > 1) match['taxonomy.subject'] = { $in: selectedSubjects };
+  for (const field of ['chapter', 'topic', 'difficulty']) {
+    if (parsed[field]) match['taxonomy.' + field] = parsed[field];
   }
   const year = {};
   if (parsed.yearFrom) year.$gte = parsed.yearFrom;
   if (parsed.yearTo) year.$lte = parsed.yearTo;
   if (Object.keys(year).length) match.year = year;
   if (parsed.questionTypes?.length) match.question_type = { $in: parsed.questionTypes };
-  if (parsed.mode === 'CUSTOM') return Question.aggregate([{ $match: match }, { $sample: { size: parsed.count } }]);
 
-  const [questions, history] = await Promise.all([Question.find(match).lean(), getQuestionProgress(userId)]);
+  const [questions, history] = await Promise.all([
+    Question.find(match).lean(),
+    parsed.mode === 'CUSTOM' ? Promise.resolve([]) : getQuestionProgress(userId),
+  ]);
   const progress = new Map(history.map((item) => [String(item._id), item]));
-  const ranked = questions.map((question) => ({ question, record: progress.get(String(question._id)), tie: Math.random() }));
-  ranked.sort((a, b) => {
-    if (parsed.mode === 'WEAK') {
-      const wrong = (item) => (item.record?.attempted || 0) - (item.record?.correct || 0);
-      const ratio = (item) => wrong(item) / (item.record?.attempted || 1);
-      return ratio(b) - ratio(a) || wrong(b) - wrong(a) || (b.record?.lastWrong || 0) - (a.record?.lastWrong || 0) || a.tie - b.tie;
+  const buckets = new Map();
+  for (const question of questions) {
+    const subject = question.taxonomy?.subject || 'Uncategorised';
+    if (!buckets.has(subject)) buckets.set(subject, []);
+    buckets.get(subject).push({ question, record: progress.get(String(question._id)), tie: Math.random() });
+  }
+  for (const items of buckets.values()) {
+    if (parsed.mode === 'CUSTOM') {
+      items.sort((a, b) => a.tie - b.tie);
+    } else {
+      items.sort((a, b) => {
+        if (parsed.mode === 'WEAK') {
+          const wrong = (item) => (item.record?.attempted || 0) - (item.record?.correct || 0);
+          const ratio = (item) => wrong(item) / (item.record?.attempted || 1);
+          return ratio(b) - ratio(a) || wrong(b) - wrong(a) || (b.record?.lastWrong || 0) - (a.record?.lastWrong || 0) || a.tie - b.tie;
+        }
+        return (a.record?.timesSeen || 0) - (b.record?.timesSeen || 0) || (a.record?.lastSeen || 0) - (b.record?.lastSeen || 0) || a.tie - b.tie;
+      });
     }
-    return (a.record?.timesSeen || 0) - (b.record?.timesSeen || 0) || (a.record?.lastSeen || 0) - (b.record?.lastSeen || 0) || a.tie - b.tie;
-  });
-  return ranked.slice(0, parsed.count).map(({ question }) => ({ question, order: Math.random() }))
-    .sort((a, b) => a.order - b.order).map(({ question }) => question);
+  }
+  const availability = Object.fromEntries([...buckets].map(([subject, items]) => [subject, items.length]));
+  const allocation = allocateSubjectCounts(availability, parsed.count);
+  const picked = [];
+  for (const [subject, amount] of Object.entries(allocation)) {
+    picked.push(...buckets.get(subject).slice(0, amount).map((item) => item.question));
+  }
+  return shuffle(picked);
 }
 
 exports.generateTest = async (req, res) => {
@@ -166,17 +197,19 @@ exports.generateTest = async (req, res) => {
       userId: req.user._id,
       mode: parsed.mode,
       filters: {
-        subject: parsed.subject || '',
+        subject: parsed.subject || (parsed.subjects?.length === 1 ? parsed.subjects[0] : ''),
+        subjects: parsed.subjects?.length ? parsed.subjects : (parsed.subject ? [parsed.subject] : []),
         chapter: parsed.chapter || '',
         topic: parsed.topic || '',
         count: parsed.count,
+        durationMinutes: parsed.durationMinutes,
         yearFrom: parsed.yearFrom,
         yearTo: parsed.yearTo,
         difficulty: parsed.difficulty,
         questionTypes: parsed.questionTypes,
       },
       requested: parsed.count,
-      durationSeconds: picked.length * SECONDS_PER_QUESTION,
+      durationSeconds: parsed.durationMinutes * 60,
       questions: picked.map((question, index) => ({
         questionId: question._id,
         order: index + 1,
