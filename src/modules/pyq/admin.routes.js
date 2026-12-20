@@ -9,12 +9,13 @@ const { fail } = require('../../utils/http');
 const { saveFigure } = require('./figure-storage');
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 2, fields: 3 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 2, fields: 4 } });
 const uploadImage = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } });
 const metadata = z.object({
   year: z.coerce.number().int().min(1991).max(new Date().getFullYear()),
   paper: z.string().trim().toUpperCase().regex(/^CS$/),
   paperSet: z.string().trim().toUpperCase().regex(/^[\w-]{1,30}$/),
+  refreshFigures: z.literal('yes').optional(),
 });
 let ingestRunning = false;
 
@@ -30,7 +31,7 @@ imageRouter.post('/', uploadImage.single('image'), async (req, res) => {
   res.status(201).json({ url: await saveFigure(req.file.buffer) });
 });
 
-async function backfillFigures(questions) {
+async function backfillFigures(questions, refreshFigures) {
   const generated = new Map(questions.filter(({ content, options }) => content.image_urls.length || options.some((option) => option.image_url))
     .map((question) => [question.sourceKey, question]));
   if (!generated.size) return 0;
@@ -40,12 +41,19 @@ async function backfillFigures(questions) {
   for (const item of existing) {
     const generatedQuestion = generated.get(item.sourceKey);
     const patch = {};
-    if (!item.content?.image_url?.length && !item.content?.image_urls?.length && generatedQuestion.content.image_urls.length) {
+    const currentImages = new Set([...(item.content?.image_url || []), ...(item.content?.image_urls || [])]);
+    const flags = item.reviewFlags || [];
+    const questionFlag = 'Verify the cropped question figure against the original PDF.';
+    if (generatedQuestion.content.image_urls.length && (!currentImages.size || (refreshFigures && currentImages.size === 1 && flags.includes(questionFlag)))) {
       patch['content.image_urls'] = generatedQuestion.content.image_urls;
+      if (item.content?.image_url?.length) patch['content.image_url'] = [];
     }
     for (const [index, option] of item.options.entries()) {
       const image = generatedQuestion.options.find(({ key }) => key === option.key)?.image_url;
-      if (image && !option.image_url) patch[`options.${index}.image_url`] = image;
+      const optionFlag = `Verify the cropped option ${option.key} figure against the original PDF.`;
+      if (image && image !== option.image_url && (!option.image_url || (refreshFigures && flags.includes(optionFlag)))) {
+        patch[`options.${index}.image_url`] = image;
+      }
     }
     if (!Object.keys(patch).length) continue;
     patch.reviewFlags = [...new Set([...(item.reviewFlags || []), ...generatedQuestion.reviewFlags])];
@@ -55,7 +63,7 @@ async function backfillFigures(questions) {
 }
 
 router.post('/ingest-pdf', upload.fields([{ name: 'question_paper', maxCount: 1 }, { name: 'answer_key', maxCount: 1 }]), async (req, res) => {
-  const source = metadata.parse(req.body);
+  const { refreshFigures, ...source } = metadata.parse(req.body);
   const paper = pdf(req, 'question_paper');
   const answerKey = pdf(req, 'answer_key');
   if (ingestRunning) throw fail(409, 'An import is already running');
@@ -91,7 +99,7 @@ router.post('/ingest-pdf', upload.fields([{ name: 'question_paper', maxCount: 1 
     } }));
     await Question.init();
     const result = await Question.bulkWrite(operations, { ordered: false });
-    const figuresUpdated = result.matchedCount ? await backfillFigures(questions) : 0;
+    const figuresUpdated = result.matchedCount ? await backfillFigures(questions, Boolean(refreshFigures)) : 0;
     res.status(201).json({ success: true, data: { extracted: rows.length, inserted: result.upsertedCount, duplicates: result.matchedCount, figuresUpdated } });
   } finally {
     ingestRunning = false;

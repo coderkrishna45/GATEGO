@@ -134,7 +134,7 @@ function ReviewCard({ item, selected, editing, locked, onSelect, onReview, edito
               <div className="review-preview-option" key={option.key}>
                 <strong>{option.key}</strong>
                 <div>
-                  <MathText text={option.text} />
+                  <MathText text={option.text} expression />
                   <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
                 </div>
               </div>
@@ -154,7 +154,7 @@ const filters = [
   ['flagged', 'Needs review'],
 ];
 
-export default function Admin() {
+export default function Admin({ pdfImport, onImport }) {
   const [queue, setQueue] = useState(null);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -167,7 +167,9 @@ export default function Admin() {
   const [working, setWorking] = useState('');
   const operation = useRef('');
   const newEditor = useRef(null);
-  const locked = Boolean(working);
+  const importing = pdfImport?.status === 'running';
+  const completedImport = pdfImport?.status === 'success' ? pdfImport : null;
+  const locked = Boolean(working) || importing;
 
   async function load(page = 1, nextFilter = filter, nextSearch = search) {
     const params = new URLSearchParams({ page, state: nextFilter, search: nextSearch });
@@ -192,7 +194,20 @@ export default function Admin() {
     }
   }
 
-  useEffect(() => { run(() => load(), 'loading'); }, []);
+  useEffect(() => {
+    if (importing) return;
+    if (!completedImport) {
+      run(() => load(queue?.page), 'loading');
+      return;
+    }
+    setImportOpen(false);
+    setEditing(null);
+    setSearch('');
+    setSearchInput('');
+    setFilter('all');
+    setSelected(new Set());
+    run(() => load(1, 'all', ''), 'loading');
+  }, [importing, completedImport]);
 
   useEffect(() => {
     if (!editing) return;
@@ -212,21 +227,8 @@ export default function Admin() {
 
   function importPdfs(event) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const body = new FormData(form);
-    run(async () => {
-      const { data } = await api('/api/v1/admin/pyq/ingest-pdf', { method: 'POST', body });
-      form.reset();
-      setImportOpen(false);
-      setEditing(null);
-      setSearch('');
-      setSearchInput('');
-      setFilter('all');
-      setSelected(new Set());
-      await load(1, 'all', '');
-      const updated = data.figuresUpdated ? ' Added figures to ' + data.figuresUpdated + ' existing review items.' : '';
-      return data.inserted + ' added to review. ' + data.duplicates + ' already in the bank.' + updated;
-    }, 'importing');
+    if (locked || operation.current) return;
+    onImport(new FormData(event.currentTarget));
   }
 
   function toggleSelection(id, checked) {
@@ -313,7 +315,8 @@ export default function Admin() {
             <label className="field">Paper set or session<input name="paperSet" placeholder="CS1 or SINGLE" pattern={'[A-Za-z0-9_\\x2d]+'} maxLength="30" required /></label>
             <input type="hidden" name="paper" value="CS" />
           </div>
-          <button className="btn btn-primary" disabled={locked}>{working === 'importing' ? 'Importing and matching PDFs…' : 'Start import'}</button>
+          <label className="pick"><input type="checkbox" name="refreshFigures" value="yes" /> Replace flagged crops on pending questions for this paper</label>
+          <button className="btn btn-primary" disabled={locked}>{importing ? 'Importing and matching PDFs…' : 'Start import'}</button>
         </form>
       </section>}
 

@@ -23,7 +23,7 @@ In a second terminal, run `npm run web` and open the URL Vite prints. The dev pr
 - **Progress** combines direct practice and mock-test answers. **Profile** lists your test attempts.
 - **Admin** imports PDFs and lets you check, edit, and publish questions. Register locally, then run `npm run admin:promote -- you@example.com`. Use `npm run seed` to load labeled sample questions.
 
-PDF import needs `GEMINI_API_KEY` and Poppler's `pdfinfo` and `pdftoppm`. Put the executables on `PATH` or set `POPPLER_BIN` to their directory. Import a matching question paper and answer key with a year and paper set. Compare the extracted wording, answers, and figures with the originals before publishing. You can paste or drop a replacement image into a figure field. Reimporting a paper backfills missing crops on pending questions and preserves their existing figures.
+PDF import needs `GEMINI_API_KEY` and Poppler's `pdfinfo` and `pdftoppm`. Put the executables on `PATH` or set `POPPLER_BIN` to their directory. Import a matching question paper and answer key with a year and paper set. Compare the extracted wording, answers, and figures with the originals before publishing. You can paste or drop a replacement image into a figure field. Reimporting backfills missing crops. To regenerate an existing flagged crop on a pending question, select **Replace flagged crops** and reimport the same year and paper set.
 
 ## Deployment
 

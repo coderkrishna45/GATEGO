@@ -1,7 +1,8 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import Header from '../components/Header';
-import { AuthPage, RequireAuth } from '../components/Auth';
+import { AuthPage, RequireAuth, useAuth } from '../components/Auth';
+import { api } from '../lib/api';
 import HomePage from './Practice';
 const TestRunner = lazy(() => import('../components/TestRunner'));
 const Result = lazy(() => import('../components/Result'));
@@ -16,9 +17,36 @@ function TestPage() {
 }
 
 export default function App() {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const [job, setJob] = useState(null);
+  const importing = useRef(false);
+  const pdfImport = user?.role === 'ADMIN' && job?.userId === user.id ? job : null;
+
+  async function importPdfs(body) {
+    if (importing.current || user?.role !== 'ADMIN') return;
+    importing.current = true;
+    const userId = user.id;
+    setJob({ userId, status: 'running', message: 'Importing PDFs. You can keep using GATEGO.' });
+    try {
+      const { data } = await api('/api/v1/admin/pyq/ingest-pdf', { method: 'POST', body });
+      const updated = data.figuresUpdated ? ` Updated figures on ${data.figuresUpdated} pending questions.` : '';
+      setJob({ userId, status: 'success', message: `PDF import complete. ${data.inserted} added to review. ${data.duplicates} already in the bank.${updated}` });
+    } catch (error) {
+      setJob({ userId, status: 'error', message: `PDF import failed. ${error.message}` });
+    } finally {
+      importing.current = false;
+    }
+  }
+
   return (
     <>
       <Header />
+      {pdfImport && <div className={`pdf-import-status ${pdfImport.status}`}>
+        <span role={pdfImport.status === 'error' ? 'alert' : 'status'}>{pdfImport.message}</span>
+        {pathname !== '/admin' && <Link to="/admin">Go to Admin</Link>}
+        {pdfImport.status !== 'running' && <button type="button" className="btn" onClick={() => setJob(null)}>Dismiss</button>}
+      </div>}
       <Suspense fallback={<main className="wrap">Loading…</main>}><Routes>
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<AuthPage register />} />
@@ -28,7 +56,7 @@ export default function App() {
         <Route path="/test/:id/result" element={<RequireAuth><Result /></RequireAuth>} />
         <Route path="/analytics" element={<RequireAuth><Analytics /></RequireAuth>} />
         <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
-        <Route path="/admin" element={<RequireAuth admin><Admin /></RequireAuth>} />
+        <Route path="/admin" element={<RequireAuth admin><Admin pdfImport={pdfImport} onImport={importPdfs} /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></Suspense>
     </>

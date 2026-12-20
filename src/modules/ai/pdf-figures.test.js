@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { paddedFigureBounds } = require('./pdf-figures');
+const { paddedFigureBounds, refineFigureBounds } = require('./pdf-figures');
 
 test('an unobstructed crop is 10% wider and taller than the old padded crop', () => {
   const [top, left, bottom, right] = paddedFigureBounds([120, 180, 320, 480]);
@@ -19,4 +19,14 @@ test('a box with reversed or invalid coordinates does not produce a crop', () =>
   assert.equal(paddedFigureBounds([60, 20, 10, 40]), null);
   assert.equal(paddedFigureBounds([20, 10, 30, 1001]), null);
   assert.equal(paddedFigureBounds(null), null);
+});
+
+test('ink near a clipped edge extends the crop without reaching detached prose', () => {
+  const pixels = Buffer.alloc(1000 * 1000, 255);
+  for (let y = 174; y <= 220; y++) pixels.fill(0, y * 1000 + 295, y * 1000 + 298);
+  for (let y = 612; y <= 620; y++) pixels.fill(0, y * 1000 + 260, y * 1000 + 370);
+  const box = [200, 200, 600, 500];
+  const [top, , bottom] = refineFigureBounds(box, [], { pixels, width: 1000, height: 1000 });
+  assert.ok(top < 174);
+  assert.ok(bottom < 612);
 });

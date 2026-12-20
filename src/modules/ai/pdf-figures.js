@@ -32,11 +32,11 @@ function validBox(box) {
     && box[2] > box[0] && box[3] > box[1];
 }
 
-function paddedFigureBounds(box, neighbors = []) {
+function paddedFigureBounds(box, neighbors = [], extraReach = 0) {
   if (!validBox(box)) return null;
   const [yMin, xMin, yMax, xMax] = box;
-  const yPadding = basePadding + (yMax - yMin + 2 * basePadding) * extraPadding;
-  const xPadding = basePadding + (xMax - xMin + 2 * basePadding) * extraPadding;
+  const yPadding = basePadding + (yMax - yMin + 2 * basePadding) * extraPadding + extraReach;
+  const xPadding = basePadding + (xMax - xMin + 2 * basePadding) * extraPadding + extraReach;
   const paddedTop = Math.max(0, yMin - yPadding);
   const paddedLeft = Math.max(0, xMin - xPadding);
   const paddedBottom = Math.min(1000, yMax + yPadding);
@@ -60,6 +60,57 @@ function paddedFigureBounds(box, neighbors = []) {
   return [top, left, bottom, right];
 }
 
+function readPreview(buffer) {
+  const header = /^P5\s+(\d+)\s+(\d+)\s+255\r?\n/.exec(buffer.subarray(0, 80).toString('ascii'));
+  if (!header) return null;
+  const [, w, h] = header;
+  const width = Number(w);
+  const height = Number(h);
+  const pixels = buffer.subarray(header[0].length);
+  return pixels.length === width * height ? { width, height, pixels } : null;
+}
+
+function refineFigureBounds(box, neighbors, preview) {
+  const base = paddedFigureBounds(box, neighbors);
+  if (!preview || !base) return base;
+  const { width, height, pixels } = preview;
+  const limit = paddedFigureBounds(box, neighbors, 65);
+  const sizes = [height, width];
+
+  return base.map((edge, side) => {
+    const axis = side % 2;
+    const size = sizes[axis];
+    const across = sizes[1 - axis];
+    const crossStart = Math.floor(base[1 - axis] * across / 1000);
+    const crossEnd = Math.ceil(base[3 - axis] * across / 1000);
+    const direction = side < 2 ? -1 : 1;
+    const origin = Math.floor(box[side] * size / 1000);
+    const max = Math.floor(Math.abs(limit[side] * size / 1000 - origin));
+    const maxGap = Math.max(6, Math.round(size * (side === 2 ? 0.011 : 0.019)));
+    const margin = Math.max(3, Math.round(size * 0.005));
+    let lastInk = null;
+    let distance = Math.abs(edge * size / 1000 - origin);
+    for (let offset = -2; offset <= max; offset++) {
+      const position = origin + direction * offset;
+      if (position < 0 || position >= size) continue;
+      let ink = 0;
+      for (let cross = crossStart; cross < crossEnd; cross++) {
+        const index = axis === 0 ? position * width + cross : cross * width + position;
+        if (pixels[index] < 112) ink++;
+      }
+      if (ink < 2) continue;
+      if (offset >= 0 && (ink > (crossEnd - crossStart) * 0.9 || offset - (lastInk ?? 0) > maxGap)) {
+        distance = Math.min(distance, Math.max(0, offset - 2));
+        break;
+      }
+      lastInk = offset;
+      distance = Math.max(distance, offset + margin);
+    }
+    const boundary = (origin + direction * distance) * 1000 / size;
+    return direction < 0 ? Math.max(limit[side], Math.min(box[side], boundary)) : Math.min(limit[side], Math.max(box[side], boundary));
+  });
+}
+
 function indexFiguresByPage(rows) {
   const bounds = new Map();
   for (const row of rows) {
@@ -79,6 +130,8 @@ async function attachFigures(paper, rows) {
   const folder = bounds.size ? await mkdtemp(path.join(tmpdir(), 'gatego-pdf-')) : null;
   const file = folder && path.join(folder, 'paper.pdf');
   let pages = new Map();
+  let previewPage;
+  let preview;
   try {
     if (file) {
       try {
@@ -92,8 +145,18 @@ async function attachFigures(paper, rows) {
 
     async function crop(pageNumber, box) {
       const size = pages.get(pageNumber);
-      const cropBounds = size && paddedFigureBounds(box, bounds.get(pageNumber));
-      if (!cropBounds) return undefined;
+      if (!size || !validBox(box)) return undefined;
+      if (previewPage !== pageNumber) {
+        previewPage = pageNumber;
+        preview = null;
+        try {
+          const { stdout } = await poppler('pdftoppm', ['-f', pageNumber, '-l', pageNumber, '-singlefile', '-cropbox', '-scale-to', 1000, '-gray', file].map(String), 'buffer');
+          preview = readPreview(stdout);
+        } catch (error) {
+          console.warn('PDF crop preview failed on page', pageNumber, error.code || error.name);
+        }
+      }
+      const cropBounds = refineFigureBounds(box, bounds.get(pageNumber), preview);
       const [top, left, bottom, right] = cropBounds;
       const dpi = Math.max(1, Math.min(240, Math.floor(72 * maxPagePixels / Math.max(...size))));
       const [width, height] = size.map((points) => Math.ceil(points * dpi / 72));
@@ -135,4 +198,4 @@ async function attachFigures(paper, rows) {
   }
 }
 
-module.exports = { attachFigures, paddedFigureBounds };
+module.exports = { attachFigures, paddedFigureBounds, refineFigureBounds };

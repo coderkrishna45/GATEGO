@@ -70,6 +70,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: #fff; background: var(--accent); flex: none; }
 
+.pdf-import-status { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px max(16px, calc((100vw - 1160px) / 2)); background: var(--accent-soft); color: var(--accent-dark); font-size: 14px; }
+.pdf-import-status span { flex: 1 1 220px; }
+.pdf-import-status .btn { padding: 5px 10px; }
+.pdf-import-status.success { background: var(--good-bg); color: var(--good); }
+.pdf-import-status.error { background: var(--bad-bg); color: var(--bad); }
+
 .nav { display: flex; gap: 8px; }
 
 .nav a {

@@ -62,7 +62,7 @@ export default function Result() {
         <FigureImages content={question.content} />
         {question.options.map((option) => <div key={option.key} className={`review-option ${correct.includes(option.key) ? 'right' : selected.includes(option.key) ? 'miss' : ''}`}>
           <strong>{option.key}</strong>
-          <MathText text={option.text} />
+          <MathText text={option.text} expression />
           <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
         </div>)}
         <div className="meta section-gap">Your answer <b>{answerLabel(question.selected)}</b> · {question.origin === 'SAMPLE' ? 'Correct answer' : 'Official answer'} <b>{answerLabel(question.correct_ans)}</b></div>

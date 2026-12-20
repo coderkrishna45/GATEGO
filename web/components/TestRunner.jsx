@@ -273,7 +273,7 @@ export default function TestRunner({ id }) {
                   <span className="key">{option.key}</span>
                   <div id={'choice-' + option.key} className="choice-body">
                     <span className="sr-only">Option {option.key}</span>
-                    <MathText text={option.text} />
+                    <MathText text={option.text} expression />
                     <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
                   </div>
                 </div>

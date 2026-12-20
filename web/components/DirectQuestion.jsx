@@ -99,7 +99,7 @@ export default function DirectQuestion({ id, query }) {
                     onChange={(event) => setAnswer(multiple ? event.target.checked ? [...selected, option.key] : selected.filter((key) => key !== option.key) : option.key)} />
                   <label id={'practice-label-' + option.key} htmlFor={'practice-choice-' + option.key}>{option.key}</label>
                   <div className="practice-choice-text" id={'practice-text-' + option.key}>
-                    <MathText text={option.text} />
+                    <MathText text={option.text} expression />
                     <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
                   </div>
                   {result && (isOfficial || checked) && <span className="meta">{isOfficial ? 'Official answer' : 'Your selection'}</span>}
