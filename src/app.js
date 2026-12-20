@@ -15,6 +15,7 @@ const { directory: figureDirectory } = require('./modules/pyq/figure-storage');
 
 const app = express();
 const production = process.env.NODE_ENV === 'production';
+if (production) app.set('trust proxy', 1);
 const webDirectory = path.resolve(__dirname, '../web/dist');
 const extraOrigins = (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean);
 

@@ -1,3 +1,15 @@
+const { z } = require('zod');
+
+const correctAnswerSchema = z.union([
+  z.string().trim().min(1).max(80),
+  z.number().finite(),
+  z.array(z.string().trim().min(1).max(20)).min(1).max(10),
+  z.object({
+    min: z.number().finite(),
+    max: z.number().finite(),
+  }),
+]);
+
 function defaultNegativeMarking(questionType, marks) {
   if (questionType !== 'MCQ') return 0;
   return [1, 2].includes(Number(marks)) ? Number(marks) / 3 : 0;
@@ -141,6 +153,7 @@ function inferQuestionType(options, correct) {
 }
 
 module.exports = {
+  correctAnswerSchema,
   defaultNegativeMarking,
   prepareQuestion,
   inferQuestionType,

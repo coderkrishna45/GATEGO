@@ -1,7 +1,7 @@
 const { z } = require('zod');
 const Question = require('./question.model');
 const { classifyQuestion } = require('../ai/classifier.service');
-const { prepareQuestion, inferQuestionType, defaultNegativeMarking } = require('./answers');
+const { prepareQuestion, inferQuestionType, defaultNegativeMarking, correctAnswerSchema } = require('./answers');
 const { fail, sendError } = require('../../utils/http');
 const { isFigureUrl } = require('./figure-storage');
 
@@ -30,7 +30,7 @@ const CreateSchema = z.object({
   }),
   question_type: z.enum(['MCQ', 'MSQ', 'NAT']),
   options: z.array(optionSchema).optional().default([]),
-  correct_ans: z.any(),
+  correct_ans: correctAnswerSchema,
   marks: z.union([z.literal(1), z.literal(2)]),
   negative_marking: z.number().min(0).optional(),
   exam: z.string().optional(),
@@ -49,7 +49,7 @@ const UpdateSchema = z.object({
   }).optional(),
   question_type: z.enum(['MCQ', 'MSQ', 'NAT']).optional(),
   options: z.array(optionSchema).optional(),
-  correct_ans: z.any().optional(),
+  correct_ans: correctAnswerSchema.optional(),
   marks: z.union([z.literal(1), z.literal(2)]).optional(),
   negative_marking: z.number().min(0).optional(),
   exam: z.string().optional(),
@@ -64,7 +64,7 @@ const IngestSchema = z.object({
   text: z.string().min(1),
   images: images.optional(),
   options: z.array(optionSchema).optional().default([]),
-  correct_ans: z.any(),
+  correct_ans: correctAnswerSchema,
   year: z.number().int(),
   paper: z.string().min(1),
   marks: z.union([z.literal(1), z.literal(2)]).optional(),

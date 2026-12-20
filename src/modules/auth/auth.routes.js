@@ -3,7 +3,17 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 const User = require('./user.model');
+const { createRateLimiter } = require('./rate-limit');
 const { fail } = require('../../utils/http');
+
+const loginAttempts = createRateLimiter({ limit: 20, windowMs: 15 * 60 * 1000 });
+const registerAttempts = createRateLimiter({ limit: 8, windowMs: 60 * 60 * 1000 });
+
+function enforceLimit(res, result) {
+  if (!result.limited) return;
+  res.set('Retry-After', String(result.retryAfterSeconds));
+  throw fail(429, 'Too many attempts. Try again later.');
+}
 
 const credentials = z.object({
   email: z.string().trim().toLowerCase().max(254).email(),
@@ -51,6 +61,7 @@ function adminOnly(req, res, next) {
 const router = express.Router();
 
 router.post('/register', async (req, res) => {
+  enforceLimit(res, registerAttempts.hit(req.ip));
   const key = secret();
   const input = registration.parse(req.body);
   const password = await bcrypt.hash(input.password, 12);
@@ -65,6 +76,7 @@ router.post('/register', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
+  enforceLimit(res, loginAttempts.hit(req.ip));
   const key = secret();
   const input = credentials.parse(req.body);
   const user = await User.findOne({ email: input.email }).select('+password');
