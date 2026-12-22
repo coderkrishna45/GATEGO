@@ -7,22 +7,21 @@
   "description": "GATE Computer Science PYQ practice platform",
   "main": "server.js",
   "dependencies": {
-    "@google/genai": "^2.27.0",
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.4",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.10.2",
     "multer": "^2.5.0",
-    "zod": "^4.6.5",
-    "cloudinary": "^2.11.0"
+    "zod": "^4.6.5"
   },
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed": "node src/seed/seed.js",
-    "test": "node --test src/modules/test/scoring.test.js src/modules/test/subject-allocation.test.js src/modules/ai/pdf-figures.test.js src/modules/pyq/answers.test.js src/modules/auth/rate-limit.test.js web/lib/question-markdown.test.js",
+    "test": "node --test src/modules/test/scoring.test.js src/modules/test/subject-allocation.test.js src/modules/ai/pdf-figures.test.js src/modules/ai/groq.test.js src/modules/pyq/answers.test.js src/modules/auth/rate-limit.test.js web/lib/question-markdown.test.js",
     "web": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
     "admin:promote": "node src/modules/auth/promote-admin.js",

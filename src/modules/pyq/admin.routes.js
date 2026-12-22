@@ -69,7 +69,7 @@ router.post('/ingest-pdf', upload.fields([{ name: 'question_paper', maxCount: 1 
   if (ingestRunning) throw fail(409, 'An import is already running');
   ingestRunning = true;
   try {
-    const rows = await extractPaper(paper, answerKey, source);
+    const { rows, usage } = await extractPaper(paper, answerKey, source);
     const questions = rows.map((row) => {
       const sourceKey = ['GATE', source.paper, source.year, source.paperSet, row.section, row.questionNumber].join(':');
       const reviewFlags = [...row.figureReview];
@@ -100,7 +100,7 @@ router.post('/ingest-pdf', upload.fields([{ name: 'question_paper', maxCount: 1 
     await Question.init();
     const result = await Question.bulkWrite(operations, { ordered: false });
     const figuresUpdated = result.matchedCount ? await backfillFigures(questions, Boolean(refreshFigures)) : 0;
-    res.status(201).json({ success: true, data: { extracted: rows.length, inserted: result.upsertedCount, duplicates: result.matchedCount, figuresUpdated } });
+    res.status(201).json({ success: true, data: { extracted: rows.length, inserted: result.upsertedCount, duplicates: result.matchedCount, figuresUpdated, usage } });
   } finally {
     ingestRunning = false;
   }

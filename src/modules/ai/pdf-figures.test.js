@@ -30,3 +30,11 @@ test('ink near a clipped edge extends the crop without reaching detached prose',
   assert.ok(top < 174);
   assert.ok(bottom < 612);
 });
+
+test('a wide graph clipped by the vision box extends along its edges until whitespace', () => {
+  const pixels = Buffer.alloc(1000 * 1000, 255);
+  for (let y = 350; y < 354; y++) pixels.fill(0, y * 1000 + 300, y * 1000 + 610);
+  const box = [300, 200, 500, 450];
+  const [, , , right] = refineFigureBounds(box, [box], { pixels, width: 1000, height: 1000 });
+  assert.ok(right >= 610 && right < 630);
+});

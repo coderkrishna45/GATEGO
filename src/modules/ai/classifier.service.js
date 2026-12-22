@@ -1,13 +1,7 @@
-const { GoogleGenAI } = require('@google/genai');
 const { z } = require('zod');
 
-const { fail } = require('../../utils/http');
+const { requestJson } = require('./groq');
 const subjects = ['Algorithms', 'Programming and Data Structures', 'DBMS', 'Operating Systems', 'Computer Networks', 'Theory of Computation', 'COA', 'Compiler Design', 'Digital Logic', 'Engineering Mathematics', 'General Aptitude'];
-
-function geminiClient() {
-  if (!process.env.GEMINI_API_KEY) throw fail(503, 'Gemini is not configured');
-  return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-}
 
 const ClassificationSchema = z.object({
   subject: z.enum(subjects),
@@ -20,8 +14,6 @@ const ClassificationSchema = z.object({
 });
 
 exports.subjects = subjects;
-exports.geminiClient = geminiClient;
-exports.modelName = () => process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 exports.classifyQuestion = async (questionText, options = []) => {
   const optionLines = (options || [])
@@ -49,24 +41,8 @@ exports.classifyQuestion = async (questionText, options = []) => {
   - suggested_marks: 1 or 2
   `;
 
-  const ai = geminiClient();
-  try {
-    const response = await ai.models.generateContent({
-      model: exports.modelName(),
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseJsonSchema: z.toJSONSchema(ClassificationSchema),
-      },
-    });
-
-    const rawJson = JSON.parse(response.text);
-
-    const validatedData = ClassificationSchema.parse(rawJson);
-
-    return validatedData;
-  } catch (error) {
-    console.error('AI classification failed', error.name, error.status);
-    throw fail(502, 'Gemini could not classify this question');
-  }
+  const { data } = await requestJson({
+    name: 'classification', schema: ClassificationSchema, prompt, maxTokens: 512,
+  });
+  return data;
 };

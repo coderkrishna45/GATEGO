@@ -27,11 +27,13 @@ export default function App() {
     if (importing.current || user?.role !== 'ADMIN') return;
     importing.current = true;
     const userId = user.id;
-    setJob({ userId, status: 'running', message: 'Importing PDFs. You can keep using GATEGO.' });
+    setJob({ userId, status: 'running', message: 'Importing PDFs with Groq. A full paper can take several minutes. You can keep using GATEGO.' });
     try {
       const { data } = await api('/api/v1/admin/pyq/ingest-pdf', { method: 'POST', body });
       const updated = data.figuresUpdated ? ` Updated figures on ${data.figuresUpdated} pending questions.` : '';
-      setJob({ userId, status: 'success', message: `PDF import complete. ${data.inserted} added to review. ${data.duplicates} already in the bank.${updated}` });
+      const usage = data.usage?.tokens != null
+        ? ` Groq used ${data.usage.tokens.toLocaleString()} tokens across ${data.usage.requests} ${data.usage.requests === 1 ? 'request' : 'requests'}.` : '';
+      setJob({ userId, status: 'success', message: `PDF import complete. ${data.inserted} added to review. ${data.duplicates} already in the bank.${updated}${usage}` });
     } catch (error) {
       setJob({ userId, status: 'error', message: `PDF import failed. ${error.message}` });
     } finally {

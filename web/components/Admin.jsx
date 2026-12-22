@@ -92,7 +92,7 @@ function QuestionEditor({ item, run, refresh, close, locked }) {
       <button className="btn btn-primary" value="publish" disabled={busy || locked}>Publish question</button>
       {item?.reviewFlags?.length > 0 && <button className="btn" value="mark-reviewed" disabled={busy || locked}>Mark reviewed</button>}
       <button className="btn" value="save" disabled={busy || locked}>Save for review</button>
-      {!item && <button className="btn" value="classify" disabled={busy || locked}>Classify with Gemini</button>}
+      {!item && <button className="btn" value="classify" disabled={busy || locked}>Classify with Groq</button>}
       <button type="button" className="btn" onClick={close} disabled={busy || locked}>Close</button>
     </div>
   </form>;
