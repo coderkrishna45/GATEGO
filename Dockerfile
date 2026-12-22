@@ -16,6 +16,7 @@ RUN apt-get update \
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src/ ./src/
+COPY web/lib/lab.mjs ./web/lib/lab.mjs
 COPY server.js ./
 COPY --from=web /app/web/dist ./web/dist
 USER node

@@ -1,0 +1,187 @@
+const { test, expect } = require('@playwright/test');
+
+test.use({ baseURL: 'http://127.0.0.1:29814', launchOptions: { executablePath: process.env.CHROMIUM_BIN } });
+test.setTimeout(45000);
+
+async function screenshot(page, name) {
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + name + '.jpg' });
+}
+test('guest lab, learner journey, real answer persistence and mobile practice', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => {
+    errors.push(e.message);
+    console.error(e.message);
+  });
+  page.on('response', (r) => {
+    if (r.status() >= 400) console.log(r.url(), r.status());
+  });
+  const btn = (name) => page.getByRole('button', { name, exact: true });
+  const goto = async (path) => {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+  };
+  await goto('/');
+  await screenshot(page, 'landing');
+  await page.getByPlaceholder('Your prediction').fill('6.67');
+  await btn('Check prediction').click();
+  await page.getByPlaceholder('Your prediction').fill('7');
+  await btn('Check prediction').click();
+  await expect(page.getByText('Compare your calculation')).toBeVisible();
+  await expect(page.getByText(/Your number fits Average start times/)).toBeVisible();
+  await page.getByLabel(/How did you calculate/).selectOption('start');
+  await page.locator('[name=wait]').fill('0');
+  await btn('Check this step').click();
+  await expect(page.getByText(/Step corrected with help/)).toBeVisible();
+  await page.getByText('How the case was chosen').click();
+  await expect(page.getByText(/Separated 3 of 3/)).toBeVisible();
+  await page.getByText('Verify the simulator').click();
+  await btn('Compare 15,625 schedules').click();
+  await expect(page.getByText(/15,625 of 15,625/)).toBeVisible();
+  await page.getByText('Save my progress').click();
+  await page.locator('[name=name]').fill('Test student');
+  await page.locator('[name=email]').fill('learner-' + Date.now() + '@example.org');
+  await page.locator('[name=password]').fill('study-test-only');
+  await btn('Create account').click();
+  await expect(page.locator('h1')).toContainText('Welcome');
+  await expect(page.getByText(/You used “Average start times”/)).toBeVisible();
+  await screenshot(page, 'today');
+  await goto('/analytics');
+  await expect(page.getByText(/1 of 2 unseen first tries correct · 1 assisted/)).toBeVisible();
+  await goto('/mock');
+  await btn('Select all').click();
+  await page.locator('summary').first().click();
+  await page.locator('input[value=MSQ]').check();
+  await expect(btn('Start 4 questions')).toBeEnabled();
+  await screenshot(page, 'mock');
+  await btn('Start 4 questions').click();
+  await expect(page.getByText(/^Saved ·/)).toBeVisible();
+  await page.context().setOffline(true);
+  await page.locator('.choice-hit').first().click();
+  await expect(page.getByText(/^Unsaved ·/)).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByText(/^Saved ·/)).toBeVisible();
+  await btn('Save & exit').click();
+  await page.locator('.resume').click();
+  await expect(page.locator('.choice-hit').first()).toHaveAttribute('aria-pressed', 'true');
+  await btn('Next').click();
+  await expect(page.getByText(/^Saved ·/)).toBeVisible();
+  await page.reload();
+  await expect(btn('Q2 / 4')).toBeVisible();
+  await screenshot(page, 'run');
+  await btn('Submit').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await btn('Submit').click();
+  await dialog.getByText('Submit', { exact: true }).click();
+  await expect(page.locator('h1')).toHaveText('Test result');
+  await expect(page.getByText('Retry skipped')).toBeVisible();
+  await screenshot(page, 'result');
+  await page.getByText(/Attempt replay/).click();
+  await btn('Next event').click();
+  await expect(page.getByText(/marks from this edit/)).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await goto('/practice');
+  await screenshot(page, 'practice');
+  const first = page.locator('.practice-result').first();
+  expect((await first.boundingBox()).y).toBeLessThan(700);
+  await first.click();
+  await btn('Show a hint').click();
+  await page.locator('.practice-choice').first().click();
+  await btn('Check Answer').click();
+  await expect(page.locator('.practice-feedback')).toContainText('Correct answer');
+  await btn('Save for later').click();
+  await expect(btn('Remove bookmark')).toBeVisible();
+  await goto('/practice?status=SAVED');
+  await expect(page.locator('.practice-result')).toHaveCount(1);
+  for (const path of [
+    '/',
+    '/lab',
+    '/lab?mode=db',
+    '/lab?mode=cache',
+    '/lab?mode=algo',
+    '/lab?mode=network',
+    '/analytics',
+    '/mock',
+    '/profile',
+  ]) {
+    await goto(path);
+    await screenshot(page, 'mobile' + path.replace(/\W/g, ''));
+    expect(await page.evaluate(() => document.body.scrollWidth), path).toBeLessThanOrEqual(360);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('reviewer verifies the simulated import before approval', async ({ page }) => {
+  await page.goto('/admin');
+  await page.locator('[name=email]').fill('review@example.org');
+  await page.locator('[name=password]').fill('local-browser-test');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  await screenshot(page, 'admin');
+  await page.locator('[name=explanation]').fill('Waits are 0, 8 and 12. The average is 20/3.');
+  await page.locator('[name=reviewNote]').fill('Checked waits and choices on the simulated item.');
+  await page.getByRole('button', { name: 'Mark reviewed' }).click();
+  await expect(page.getByText('Question marked ready for bulk publishing')).toBeVisible();
+});
+
+test('public samples and compact numerical exam on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const btn = (name) => page.getByRole('button', { name, exact: true });
+  await page.goto('/');
+  await screenshot(page, 'phone');
+  await page.getByText('Browse questions').click();
+  await page.getByText(/Operating Systems · CPU Scheduling/).click();
+  await page.getByRole('textbox', { name: 'Numerical answer' }).fill('7');
+  await btn('Check Answer').click();
+  await expect(page.locator('.practice-feedback')).toContainText('Divide 28');
+  await page.goto('/register');
+  await page.locator('[name=name]').fill('Phone user');
+  await page.locator('[name=email]').fill('phone@example.org');
+  await page.locator('[name=password]').fill('phone-test-only');
+  await btn('Create account').click();
+  await expect(page.locator('h1')).toContainText('Welcome');
+  await page.goto('/mock');
+  await btn('Select all').click();
+  await page.locator('#count').fill('1');
+  await page.locator('#duration').selectOption('custom');
+  await page.getByLabel(/Custom duration/).fill('1');
+  await page.locator('summary').first().click();
+  await page.locator('input[value=NAT]').check();
+  await btn('Start 1 question').click();
+  const nat = page.getByLabel('Numerical answer');
+  await nat.fill('-');
+  await expect(page.getByText(/Incomplete number/)).toBeVisible();
+  await page.reload();
+  await expect(nat).toHaveValue('-');
+  await expect(page.getByText(/Time is running low/)).toHaveCount(0);
+  // Lose the HTTP acknowledgment after MongoDB accepted the first number.
+  let drop = true;
+  await page.route('**/api/v1/tests/*', async (route) => {
+    if (!drop || route.request().method() !== 'PATCH') return route.continue();
+    drop = false;
+    await route.fetch();
+    return route.abort();
+  });
+  await nat.fill('-0.4');
+  await expect(page.getByText(/^Unsaved ·/)).toBeVisible();
+  await nat.fill('-0.5');
+  await expect(page.getByText(/^Saved ·/)).toBeVisible();
+  await btn('Calculator').click();
+  for (const key of ['8', '÷', '4', '=']) await btn(key).click();
+  await expect(page.locator('output')).toHaveText('2');
+  await page.keyboard.press('Escape');
+  await btn('Mark for review').click();
+  await btn('Q1 / 1').click();
+  await expect(page.getByRole('button', { name: /Question 1, answered, flagged/ })).toBeVisible();
+  await screenshot(page, 'phonerun');
+  expect(
+    await page
+      .locator('.dot.current')
+      .evaluate((el) => getComputedStyle(el).color !== getComputedStyle(el).backgroundColor)
+  ).toBe(true);
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.reload();
+  await expect(nat).toHaveValue('-0.5');
+});

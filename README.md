@@ -1,15 +1,28 @@
 # GATEGO
 
-Live app: [gatego.onrender.com/login](https://gatego.onrender.com/login)
+GATEGO helps GATE CS learners test the reasoning behind their answers. Start with the public CPU scheduling diagnostic. Two different methods give the same answer until the lab changes a single arrival time. Predict again, inspect the trace, correct a step and check recall on a fresh case a week later.
 
-GATEGO is a GATE CS question bank. Students take untimed practice and timed mock tests, then see topic-wise progress. An admin can import a question paper and its answer key, review the extracted questions, and publish them.
+[Demonstration and evaluation guide](docs/defence.md) · [Original audit](docs/audit/README.md) · [Recorded development checks](docs/verification.json)
+
+## Run the panel demo
+
+Use Node 22.12+ and a local MongoDB server on port 27017. For another port export `TEST_MONGO_URI=mongodb://127.0.0.1:29813` with the appropriate port. The demo accepts only a loopback host with no database path.
+
+```sh
+npm ci
+npm ci --prefix web
+npm run build
+npm run demo
+```
+
+Open [localhost on port 29814](http://127.0.0.1:29814). Start as a guest or create a throwaway learner. The terminal prints a temporary reviewer password. The demo uses a fresh database with 32 samples and a simulated pending import. It skips the import worker and does not read the production .env file. Stop with Ctrl-C to drop this demo database. Restart to reset. The [standalone scheduling prototype](docs/audit/scheduling-lab.html) also runs directly in a browser.
 
 ## How a paper gets into the bank
 
-1. The admin uploads the question paper PDF and the matching answer key, with a year and paper set.
+1. The admin uploads a question paper PDF and matching answer key with the year and paper set. A background worker claims the job, checks the key manifest, and stores completed batches in MongoDB. The admin can resume or restart a failed job. Import jobs and original files expire after seven days.
 2. Poppler reads standard answer tables locally and renders question pages for Groq. Scans and other key layouts also use Groq vision. GATEGO validates each response and rejects missing, unexpected or duplicate question IDs before saving.
 3. Poppler crops any figure whose bounds came back with the question. Figures are stored locally in development and on Cloudinary in production.
-4. Every imported question stays in review. Flagged rows have to be checked one by one. Ready rows can be published together.
+4. All imports enter review. Compare the source page and key row, correct the question, add a solution and record the review decision. Reviewed rows can be published together. Pending rows, question revisions and cropped figures outlive the temporary import files.
 5. Published questions appear in practice and in mock tests. A running test does not include the official answer. Scoring follows GATE rules: a blank is unattempted, an MSQ scores only when the full set matches, a NAT accepts a number or an inclusive range, and negative marks apply only to a wrong MCQ.
 
 ## Local setup
@@ -26,10 +39,11 @@ In a second terminal, run `npm run web` and open the URL Vite prints. The dev pr
 
 ## Question bank
 
-- **Practice Bank** lets you filter published questions and check answers one at a time.
-- **Mock Tests** supports fresh, weak, and custom tests. The result page links to a retry of missed questions.
-- **Progress** combines direct practice and mock-test answers. **Profile** lists your test attempts.
-- **Admin** imports PDFs and lets you check, edit, and publish questions. Register locally, then run `npm run admin:promote -- you@example.com`. Use `npm run seed` to load labeled sample questions.
+- **Today** prioritises active attempts, delayed checks and unseen examples. **Labs** includes FCFS, conflict serializability, FIFO versus LRU, recursion trees and store-and-forward networks. Only FCFS tracks learning history.
+- **Practice** supports text search, removable filters, hints, saved exercises, issue reporting and figure zoom. Guests have three isolated examples at `/samples`.
+- **Mocks** offers custom sets, original-order paper replay and a 65-question, 100-mark simulation. A complete reviewed bank is required for the latter two modes. The demo seed deliberately falls short. Submitted results include an interactive event timeline, mark changes and separate retries for mistakes and skips.
+- **Progress** separates answered accuracy from coverage, independent attempts, corrections and delayed recall. **Profile** includes history, a one-time recovery code, progress reset and account deletion. Generate the code before losing your password.
+- **Admin** supports imports, review, correction history, skill mapping and student reports. Register locally and run `npm run admin:promote -- you@example.com`. Use `npm run seed` on a development bank to upsert samples. Re-seeding updates the options and answer keys of existing samples. Do not run it against official content.
 
 PDF import needs `GROQ_API_KEY` and Poppler's `pdfinfo` and `pdftoppm`. Install `pdftotext` too for local answer table extraction. Put the executables on `PATH` or set `POPPLER_BIN` to their directory. Import a matching question paper and answer key with a year and paper set. Compare the extracted wording, answers, and figures with the originals before publishing. You can paste or drop a replacement image into a figure field. Reimporting backfills missing crops. To regenerate an existing flagged crop on a pending question, select **Replace flagged crops** and reimport the same year and paper set.
 
@@ -64,9 +78,16 @@ To copy a local question bank, keep the source in `MONGO_URI` in your ignored lo
 
 ## Checks
 
-GitHub Actions runs these on every push and pull request.
+GitHub Actions provisions MongoDB, runs the tests and builds the production app before the Chromium journeys. Reproduce locally with the following commands.
 
 ```sh
+export TEST_MONGO_URI=mongodb://127.0.0.1:27017
 npm test
 npm run build
+npx playwright install chromium
+npm run test:browser
+npm run benchmark
+npm run measure
 ```
+
+Without `TEST_MONGO_URI`, the Node test suite skips its database group. Set `CHROMIUM_BIN` to an existing executable to use system Chromium. Stop the demo before browser tests because they share port 29814. See the [guide](docs/defence.md) for the optional PDF benchmark, pilot and limitations.

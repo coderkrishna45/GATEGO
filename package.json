@@ -1,5 +1,6 @@
 {
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "nodemon": "^3.1.14"
   },
   "name": "gatego",
@@ -21,11 +22,16 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed": "node src/seed/seed.js",
-    "test": "node --test src/modules/test/scoring.test.js src/modules/test/subject-allocation.test.js src/modules/ai/pdf-figures.test.js src/modules/ai/groq.test.js src/modules/pyq/answers.test.js src/modules/auth/rate-limit.test.js web/lib/question-markdown.test.js",
+    "test": "node --test \"src/**/*.test.js\" \"web/lib/*.test.js\" \"tests/*.test.js\"",
     "web": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
     "admin:promote": "node src/modules/auth/promote-admin.js",
-    "bank:migrate": "node src/seed/migrate-question-bank.js"
+    "bank:migrate": "node src/seed/migrate-question-bank.js",
+    "test:browser": "playwright test",
+    "demo": "node tests/server.js --demo",
+    "benchmark": "node scripts/benchmark.js",
+    "pilot": "node scripts/pilot.js",
+    "measure": "node scripts/measure.js"
   },
   "keywords": [],
   "author": "",

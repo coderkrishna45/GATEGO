@@ -5,7 +5,7 @@ export function figureUrl(url) {
   return url.startsWith('/uploads/figures/') ? `${API}${url}` : url;
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, keepalive = false } = {}) {
   let response;
   const token = sessionStorage.getItem(SESSION_KEY);
   const multipart = body instanceof FormData;
@@ -14,12 +14,12 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
     response = await fetch(`${API}${path}`, {
-      method,
+      method, keepalive,
       headers,
       body: multipart ? body : body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error('Cannot reach the API. Start it with npm run dev in the project root.');
+    throw new Error('Connection lost. Check your internet connection and retry.');
   }
 
   let data = null;

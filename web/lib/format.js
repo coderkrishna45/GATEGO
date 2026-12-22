@@ -7,8 +7,9 @@ export function formatMarks(value) {
 }
 
 export function formatPercent(value) {
+  if (value == null) return '—';
   const number = Number(value);
-  if (!Number.isFinite(number)) return '0%';
+  if (!Number.isFinite(number)) return '—';
   if (Number.isInteger(number)) return `${number}%`;
   return `${number.toFixed(1)}%`;
 }
@@ -30,6 +31,8 @@ export function formatDuration(totalSeconds) {
 }
 
 export function sourceLabel(question) {
+  if (question?.origin === 'GENERATED') return 'Generated example';
+  if (question?.origin === 'AUTHORED') return 'Original exercise';
   if (question?.origin === 'SAMPLE') return 'Sample';
   const paper = question?.paper ? ` ${question.paper}` : '';
   const year = question?.year ? ` ${question.year}` : '';
@@ -38,10 +41,19 @@ export function sourceLabel(question) {
   return `GATE${paper}${year}${session}${original}`.trim();
 }
 
-export function defaultNegative(questionType, marks) {
-  if (questionType !== 'MCQ') return 0;
-  return Number(marks) === 1 ? 0.33 : 0.67;
+export function labFor({ taxonomy }) {
+  const path = [taxonomy?.topic, taxonomy?.subtopic].join(' ');
+  if (/FCFS|CPU schedul/i.test(path)) return '/lab';
+  if (/serializability|precedence graph/i.test(path)) return '/lab?mode=db';
+  if (/cache replacement|page replacement|LRU/i.test(path)) return '/lab?mode=cache';
+  if (/recurrence|master theorem/i.test(path)) return '/lab?mode=algo';
+  if (/store.and.forward|transmission delay/i.test(path)) return '/lab?mode=network';
+  return null;
 }
+
+export const keyLabel = (q) => (q.origin === 'PYQ' ? 'Official answer' : 'Correct answer');
+export const decimal = (value) =>
+  /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(value).trim()) && Number.isFinite(Number(value));
 
 export function isAnswered(selected) {
   if (selected === null || selected === undefined || selected === '') return false;

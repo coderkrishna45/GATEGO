@@ -18,15 +18,32 @@ function asKeyList(value) {
   return [...new Set(list.map((item) => String(item).trim()).filter(Boolean))].sort();
 }
 
+function accuracy(correct, attempted) {
+  return attempted ? round1((100 * correct) / attempted) : null;
+}
+
+function validateResponse(question, value) {
+  if (isBlank(value)) return true;
+  if (question.question_type === 'NAT') {
+    return (
+      ['number', 'string'].includes(typeof value) &&
+      /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(value).trim()) &&
+      Number.isFinite(Number(value))
+    );
+  }
+  const keys = new Set(question.options.map((o) => o.key));
+  return question.question_type === 'MCQ'
+    ? keys.has(value)
+    : Array.isArray(value) && new Set(value).size === value.length && value.every((key) => keys.has(key));
+}
+
 function judge(question, selected) {
   if (isBlank(selected)) {
     return { attempted: false, isCorrect: false, normalized: null };
   }
 
   if (question.question_type === 'MCQ') {
-    const correct = Array.isArray(question.correct_ans)
-      ? question.correct_ans[0]
-      : question.correct_ans;
+    const correct = Array.isArray(question.correct_ans) ? question.correct_ans[0] : question.correct_ans;
     const normalized = Array.isArray(selected) ? selected.join(',') : String(selected).trim();
     return {
       attempted: normalized !== '',
@@ -41,13 +58,12 @@ function judge(question, selected) {
       return { attempted: false, isCorrect: false, normalized: null };
     }
     const correct = asKeyList(question.correct_ans);
-    const isCorrect = given.length === correct.length && given.every((value, index) => value === correct[index]);
+    const isCorrect =
+      given.length === correct.length && given.every((value, index) => value === correct[index]);
     return { attempted: true, isCorrect, normalized: given };
   }
 
-  const correctRaw = Array.isArray(question.correct_ans)
-    ? question.correct_ans[0]
-    : question.correct_ans;
+  const correctRaw = Array.isArray(question.correct_ans) ? question.correct_ans[0] : question.correct_ans;
   const raw = Array.isArray(selected) ? selected[0] : selected;
   const normalizedText = typeof raw === 'number' ? String(raw) : String(raw).trim();
   const givenNumber = Number(normalizedText);
@@ -69,17 +85,18 @@ function judge(question, selected) {
 }
 
 function gradeAnswer(question, selected) {
+  if (question.awardAll)
+    return { attempted: false, isCorrect: false, normalized: null, marksAwarded: question.marks };
   const judged = judge(question, selected);
   let marksAwarded = 0;
   if (judged.attempted && judged.isCorrect) marksAwarded = Number(question.marks);
-  if (judged.attempted && !judged.isCorrect && question.question_type === 'MCQ') marksAwarded = -Number(question.negative_marking || 0);
+  if (judged.attempted && !judged.isCorrect && question.question_type === 'MCQ')
+    marksAwarded = -Number(question.negative_marking || 0);
   return { ...judged, marksAwarded };
 }
 
 function scoreAttempt(attempt) {
-  const previous = new Map(
-    (attempt.answers || []).map((answer) => [String(answer.questionId), answer]),
-  );
+  const previous = new Map((attempt.answers || []).map((answer) => [String(answer.questionId), answer]));
 
   let obtained = 0;
   let maximum = 0;
@@ -96,26 +113,25 @@ function scoreAttempt(attempt) {
     const { marksAwarded } = judged;
     obtained += marksAwarded;
 
-    if (!judged.attempted) unattempted += 1;
-    else if (judged.isCorrect) correct += 1;
-    else wrong += 1;
-
     nextAnswers.push({
       questionId: question.questionId,
       selected: judged.normalized,
       markedForReview: Boolean(existing?.markedForReview),
+      visited: Boolean(existing?.visited || judged.attempted),
+      awardAll: Boolean(question.awardAll),
       attempted: judged.attempted,
       isCorrect: judged.attempted ? judged.isCorrect : false,
       marksAwarded: round2(marksAwarded),
       timeTakenSeconds: existing?.timeTakenSeconds || 0,
     });
 
+    if (question.awardAll) continue;
+    if (!judged.attempted) unattempted += 1;
+    else if (judged.isCorrect) correct += 1;
+    else wrong += 1;
+
     const topicName = question.taxonomy?.topic || 'General';
-    const key = [
-      question.taxonomy?.subject || '',
-      question.taxonomy?.chapter || '',
-      topicName,
-    ].join('::');
+    const key = [question.taxonomy?.subject || '', question.taxonomy?.chapter || '', topicName].join('::');
     const bucket = topics.get(key) || {
       subject: question.taxonomy?.subject || '',
       chapter: question.taxonomy?.chapter || '',
@@ -140,7 +156,7 @@ function scoreAttempt(attempt) {
     .map((bucket) => ({
       ...bucket,
       obtained: round2(bucket.obtained),
-      accuracy: bucket.total ? round1((bucket.correct / bucket.total) * 100) : 0,
+      accuracy: accuracy(bucket.correct, bucket.correct + bucket.wrong),
     }))
     .sort((a, b) => a.accuracy - b.accuracy || a.topic.localeCompare(b.topic));
 
@@ -150,9 +166,7 @@ function scoreAttempt(attempt) {
     score: {
       obtained: round2(obtained),
       maximum: round2(maximum),
-      accuracy: attempt.questions.length
-        ? round1((correct / attempt.questions.length) * 100)
-        : 0,
+      accuracy: accuracy(correct, correct + wrong),
     },
     counts: {
       correct,
@@ -164,4 +178,4 @@ function scoreAttempt(attempt) {
   };
 }
 
-module.exports = { judge, gradeAnswer, scoreAttempt, round2 };
+module.exports = { accuracy, validateResponse, isBlank, judge, gradeAnswer, scoreAttempt, round2 };

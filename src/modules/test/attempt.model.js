@@ -30,12 +30,15 @@ const QuestionSnapshotSchema = new mongoose.Schema({
     difficulty: String,
   },
   origin: String,
+  skillId: String, explanation: String, commonError: String, figureAlt: String, source: String,
+  version: Date, awardAll: Boolean,
 }, { _id: false });
 
 const AnswerSchema = new mongoose.Schema({
   questionId: { type: mongoose.Schema.Types.ObjectId, required: true },
   selected: mongoose.Schema.Types.Mixed,
   markedForReview: { type: Boolean, default: false },
+  visited: Boolean, awardAll: Boolean,
   attempted: Boolean,
   isCorrect: Boolean,
   marksAwarded: Number,
@@ -44,12 +47,13 @@ const AnswerSchema = new mongoose.Schema({
 
 const AttemptSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  mode: { type: String, enum: ['FRESH', 'WEAK', 'INCORRECT_RETRY', 'CUSTOM'], default: 'FRESH' },
+  mode: { type: String, enum: ['FRESH', 'WEAK', 'INCORRECT_RETRY', 'CUSTOM', 'PAPER', 'FULL', 'SKIPPED_RETRY'], default: 'FRESH' },
   filters: {
     subject: { type: String, default: '' },
     subjects: { type: [String], default: [] },
     chapter: { type: String, default: '' },
     topic: { type: String, default: '' },
+    balance:String,
     count: Number,
     durationMinutes: Number,
     yearFrom: Number,
@@ -67,6 +71,11 @@ const AttemptSchema = new mongoose.Schema({
     default: 'IN_PROGRESS',
     index: true,
   },
+  position: { type: Number, default: 0 },
+  seed: String, blueprint: String,
+  lastEdit: String,
+  eventsTruncated: Boolean,
+  events: [{ _id: false, delta: Number, at: Number, order: Number, action: String, selected: mongoose.Schema.Types.Mixed }],
   startedAt: { type: Date, default: Date.now },
   submittedAt: Date,
   timeTakenSeconds: Number,

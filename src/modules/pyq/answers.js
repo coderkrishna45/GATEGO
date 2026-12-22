@@ -108,7 +108,18 @@ function prepareQuestion(input) {
     throw fail('Negative marking must be zero or a positive number');
   }
 
+  if(input.skillId && !require('../taxonomy/skills').skills.some(s=>s.id===input.skillId && s.subject===subject)) throw fail('Choose a skill belonging to the selected subject');
+  const paperSet=input.paperSet?.toUpperCase().replace(/^CS-(\d+)$/,'CS$1');
+  const origin = input.origin || 'AUTHORED';
+  if (origin === 'PYQ' && input.status === 'PUBLISHED') {
+    if (!input.section || !input.questionNumber || !input.paperSet) throw fail('A paper question needs the section, set and number');
+    if (questionType !== 'NAT' && options.map(o=>o.key).sort().join('')!=='ABCD') throw fail('Check all four paper options before publishing');
+    negative = defaultNegativeMarking(questionType, marks);
+  }
+  if (input.awardAll && origin !== 'PYQ') throw fail('Marks to all is only for official papers');
   return {
+    ...Object.fromEntries(['source','hint','explanation','commonError','skillId','figureAlt','section','questionNumber','awardAll'].map(k=>[k,input[k]])),
+    paperSet,
     content: {
       text,
       image_urls: input.content?.image_urls ?? input.content?.image_url ?? [],
@@ -116,7 +127,7 @@ function prepareQuestion(input) {
     },
     question_type: questionType,
     options,
-    correct_ans: normalizeAnswer(questionType, options, input.correct_ans),
+    correct_ans: input.awardAll ? 'MTA' : normalizeAnswer(questionType, options, input.correct_ans),
     marks,
     negative_marking: negative,
     exam: input.exam || 'GATE',
@@ -130,7 +141,7 @@ function prepareQuestion(input) {
       difficulty: input.taxonomy?.difficulty || 'Medium',
     },
     status: input.status || 'PENDING_REVIEW',
-    origin: input.origin || 'PYQ',
+    origin,
   };
 }
 

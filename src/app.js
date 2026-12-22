@@ -56,6 +56,8 @@ app.use(['/api/v1/tests', '/api/v1/test'], protect, testRoutes);
 app.use('/api/v1/admin/pyq', protect, adminOnly, adminRoutes);
 app.use('/api/v1/admin/upload-image', protect, adminOnly, adminRoutes.imageRouter);
 app.use('/api/v1/analytics', protect, analyticsRoutes);
+app.use('/api/v1/learning', protect, require('./modules/learning/routes'));
+app.use('/api/v1/samples',practiceRoutes.guest);
 app.use('/api/v1/practice', protect, practiceRoutes);
 
 if (production) {

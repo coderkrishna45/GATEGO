@@ -1,7 +1,20 @@
 const { z } = require('zod');
 
 const { requestJson } = require('./groq');
-const subjects = ['Algorithms', 'Programming and Data Structures', 'DBMS', 'Operating Systems', 'Computer Networks', 'Theory of Computation', 'COA', 'Compiler Design', 'Digital Logic', 'Engineering Mathematics', 'General Aptitude'];
+const { skills } = require('../taxonomy/skills');
+const subjects = [
+  'Algorithms',
+  'Programming and Data Structures',
+  'DBMS',
+  'Operating Systems',
+  'Computer Networks',
+  'Theory of Computation',
+  'COA',
+  'Compiler Design',
+  'Digital Logic',
+  'Engineering Mathematics',
+  'General Aptitude',
+];
 
 const ClassificationSchema = z.object({
   subject: z.enum(subjects),
@@ -10,6 +23,7 @@ const ClassificationSchema = z.object({
   subtopic: z.string().default(''),
   difficulty: z.enum(['Easy', 'Medium', 'Hard']),
   question_type: z.enum(['MCQ', 'MSQ', 'NAT']),
+  suggested_skill: z.enum(['UNMAPPED', ...skills.map((s) => s.id)]).default('UNMAPPED'),
   suggested_marks: z.union([z.literal(1), z.literal(2)]),
 });
 
@@ -39,10 +53,15 @@ exports.classifyQuestion = async (questionText, options = []) => {
   - difficulty: "Easy", "Medium", or "Hard"
   - question_type: "MCQ", "MSQ", or "NAT"
   - suggested_marks: 1 or 2
+  - suggested_skill: Select an existing ID in the same subject only when it tests that specific skill. Otherwise choose UNMAPPED.
+  ${JSON.stringify(skills.map(({ id, subject, definition }) => ({ id, subject, definition })))}
   `;
 
   const { data } = await requestJson({
-    name: 'classification', schema: ClassificationSchema, prompt, maxTokens: 512,
+    name: 'classification',
+    schema: ClassificationSchema,
+    prompt,
+    maxTokens: 512,
   });
   return data;
 };

@@ -23,6 +23,18 @@ const QuestionSchema = new mongoose.Schema({
         required: function () { return this.status === 'PUBLISHED'; },
     },
     explanation: String,
+    hint: String,
+    commonError: String,
+    figureAlt: String,
+    source: String,
+    skillId: String, skillVersion: String,
+    awardAll: Boolean,
+    sourceTaxonomy: mongoose.Schema.Types.Mixed,
+    sourcePage: Number,
+    keyRow: String, sourceFingerprint: String, reviewNote: String,
+    importId: String,
+    reviewedAt: Date, reviewedBy: mongoose.Schema.Types.ObjectId,
+    edits: [{ _id: false, at: Date, by: mongoose.Schema.Types.ObjectId, note: String, previous: mongoose.Schema.Types.Mixed }],
     notes: String,
     marks:{
         type:Number,
@@ -53,7 +65,7 @@ const QuestionSchema = new mongoose.Schema({
     },
     origin: {
       type: String,
-      enum: ['PYQ', 'SAMPLE'],
+      enum: ['PYQ', 'SAMPLE', 'AUTHORED', 'GENERATED'],
       default: 'PYQ',
     },
     seedKey: {

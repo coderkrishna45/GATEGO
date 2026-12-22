@@ -95,7 +95,7 @@ test('score subtracts negative marks only for attempted wrong MCQs', () => {
 
   assert.equal(result.score.obtained, 3.33);
   assert.equal(result.score.maximum, 7);
-  assert.equal(result.score.accuracy, 50);
+  assert.equal(result.score.accuracy, 66.7);
   assert.deepEqual(result.counts, { correct: 2, wrong: 1, unattempted: 1, total: 4 });
   assert.equal(attempt.answers[0].marksAwarded, -0.67);
   assert.equal(attempt.answers[0].markedForReview, true);

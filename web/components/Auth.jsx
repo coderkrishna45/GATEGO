@@ -12,25 +12,54 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(() => Boolean(sessionStorage.getItem(SESSION_KEY)));
 
+  const [offline, setOffline] = useState(false);
   function signOut() {
+    for (const key of Object.keys(sessionStorage))
+      if (
+        key.startsWith('draft:') ||
+        key.startsWith('expired:') ||
+        key.startsWith('bank:') ||
+        key === 'guest-lab'
+      )
+        sessionStorage.removeItem(key);
     sessionStorage.removeItem(SESSION_KEY);
     setUser(null);
   }
 
   useEffect(() => {
-    window.addEventListener('gatego-session-expired', signOut);
+    const expired = () => {
+      sessionStorage.removeItem(SESSION_KEY);
+      setUser(null);
+    };
+    window.addEventListener('gatego-session-expired', expired);
     if (sessionStorage.getItem(SESSION_KEY)) {
-      api('/api/v1/auth/me').then(({ data }) => setUser(data)).catch(signOut).finally(() => setLoading(false));
+      api('/api/v1/auth/me')
+        .then(({ data }) => setUser(data))
+        .catch((e) => (e.status === 401 ? expired() : setOffline(true)))
+        .finally(() => setLoading(false));
     }
-    return () => window.removeEventListener('gatego-session-expired', signOut);
+    return () => window.removeEventListener('gatego-session-expired', expired);
   }, []);
 
-  async function signIn(body, register) {
-    const { data } = await api(`/api/v1/auth/${register ? 'register' : 'login'}`, { method: 'POST', body });
+  async function signIn(body, register, recover) {
+    const { data } = await api(`/api/v1/auth/${recover ? 'recover' : register ? 'register' : 'login'}`, {
+      method: 'POST',
+      body,
+    });
     sessionStorage.setItem(SESSION_KEY, data.token);
     setUser(data.user);
   }
 
+  if (offline)
+    return (
+      <main className="wrap narrow">
+        <h1>Reconnect</h1>
+        <p>We couldn’t confirm your session. Your local drafts are still here.</p>
+        <button className="btn" onClick={() => location.reload()}>
+          Retry
+        </button>
+      </main>
+    );
   return <AuthContext.Provider value={{ user, loading, signIn, signOut }}>{children}</AuthContext.Provider>;
 }
 
@@ -43,20 +72,20 @@ export function RequireAuth({ children, admin }) {
   return children;
 }
 
-export function AuthPage({ register = false }) {
+export function AuthPage({ register = false, recover = false }) {
   const { user, signIn, loading } = useAuth();
   const { state } = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (loading) return <main className="wrap">Loading session…</main>;
-  if (user) return <Navigate to={state?.from || '/'} replace />;
+  if (user) return <Navigate to={state?.from || '/'} state={{ saveLab: state?.saveLab }} replace />;
 
   async function submit(event) {
     event.preventDefault();
     setError('');
     setBusy(true);
     try {
-      await signIn(Object.fromEntries(new FormData(event.currentTarget)), register);
+      await signIn(Object.fromEntries(new FormData(event.currentTarget)), register, recover);
     } catch (error) {
       setError(error.message);
     } finally {
@@ -64,15 +93,50 @@ export function AuthPage({ register = false }) {
     }
   }
 
-  return <main className="wrap narrow">
-    <h1>{register ? 'Create an account' : 'Sign in'}</h1>
-    <form className="card stack" onSubmit={submit}>
-      {register && <label className="field">Name<input name="name" autoComplete="name" maxLength="100" required /></label>}
-      <label className="field">Email<input name="email" type="email" autoComplete="email" required /></label>
-      <label className="field">Password<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength="8" required /></label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn btn-primary" disabled={busy}>{register ? 'Create account' : 'Sign in'}</button>
-      <Link to={register ? '/login' : '/register'} state={state}>{register ? 'Already registered? Sign in' : 'New to GATEGO? Create an account'}</Link>
-    </form>
-  </main>;
+  return (
+    <main className="wrap narrow">
+      <h1>{recover ? 'Reset password' : register ? 'Create an account' : 'Sign in'}</h1>
+      <form className="card stack" onSubmit={submit}>
+        {register && (
+          <label className="field">
+            Name
+            <input name="name" autoComplete="name" maxLength="100" required />
+          </label>
+        )}
+        <label className="field">
+          Email
+          <input name="email" type="email" autoComplete="email" required />
+        </label>
+        {recover && (
+          <label className="field">
+            Single-use recovery code
+            <input name="code" required />
+            <span>Use the backup code generated in your profile.</span>
+          </label>
+        )}
+        <label className="field">
+          {recover ? 'New password' : 'Password'}
+          <input
+            name="password"
+            type="password"
+            autoComplete={register || recover ? 'new-password' : 'current-password'}
+            minLength="8"
+            required
+          />
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="btn btn-primary" disabled={busy}>
+          {recover ? 'Set new password' : register ? 'Create account' : 'Sign in'}
+        </button>
+        {!recover && !register && <Link to="/recover">Forgot password?</Link>}
+        <Link to={register || recover ? '/login' : '/register'} state={state}>
+          {register || recover ? 'Already registered? Sign in' : 'New to GATEGO? Create an account'}
+        </Link>
+      </form>
+    </main>
+  );
 }

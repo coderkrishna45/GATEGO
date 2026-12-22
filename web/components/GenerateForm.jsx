@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 
 function unique(rows, key) {
@@ -10,7 +10,9 @@ export default function GenerateForm() {
   const navigate = useNavigate();
   const [query] = useSearchParams();
   const [rows, setRows] = useState([]);
-  const [selectedSubjects, setSelectedSubjects] = useState(() => query.get('subject') ? [query.get('subject')] : []);
+  const [selectedSubjects, setSelectedSubjects] = useState(() =>
+    query.get('subject') ? [query.get('subject')] : []
+  );
   const [chapter, setChapter] = useState(query.get('chapter') || '');
   const [topic, setTopic] = useState(query.get('topic') || '');
   const [count, setCount] = useState(20);
@@ -30,67 +32,109 @@ export default function GenerateForm() {
   const subjects = useMemo(() => unique(rows, 'subject'), [rows]);
   const singleSubject = selectedSubjects.length === 1 ? selectedSubjects[0] : '';
   const chapters = useMemo(
-    () => unique(rows.filter((row) => row.subject === singleSubject), 'chapter'),
-    [rows, singleSubject],
+    () =>
+      unique(
+        rows.filter((row) => row.subject === singleSubject),
+        'chapter'
+      ),
+    [rows, singleSubject]
   );
   const topics = useMemo(
-    () => unique(rows.filter((row) => row.subject === singleSubject && (!chapter || row.chapter === chapter)), 'topic'),
-    [rows, singleSubject, chapter],
+    () =>
+      unique(
+        rows.filter((row) => row.subject === singleSubject && (!chapter || row.chapter === chapter)),
+        'topic'
+      ),
+    [rows, singleSubject, chapter]
   );
-  const available = useMemo(
-    () => rows
-      .filter((row) => selectedSubjects.includes(row.subject))
-      .filter((row) => !chapter || (singleSubject && row.chapter === chapter))
-      .filter((row) => !topic || (singleSubject && row.topic === topic))
-      .reduce((sum, row) => sum + row.count, 0),
-    [rows, selectedSubjects, singleSubject, chapter, topic],
+  const [kind, setKind] = useState('CUSTOM');
+  const [papers, setPapers] = useState([]);
+  const [paperId, setPaperId] = useState('');
+  const [advanced, setAdvanced] = useState({ mode: query.get('mode') === 'WEAK' ? 'WEAK' : 'FRESH' });
+  const [preview, setPreview] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    api('/api/v1/tests/papers')
+      .then((r) => setPapers(r.data))
+      .catch((e) => setError(e.message));
+  }, []);
+  const payload = JSON.stringify(
+    kind === 'CUSTOM'
+      ? {
+          ...advanced,
+          subjects: selectedSubjects,
+          chapter: chapter || undefined,
+          topic: topic || undefined,
+          count: Number(count),
+          durationMinutes: Number(durationChoice === 'custom' ? customDuration : durationChoice),
+        }
+      : { mode: kind, paperId }
   );
+  const ready = kind === 'CUSTOM' ? !!selectedSubjects.length : kind === 'FULL' || !!paperId;
+  const current = preview?.payload === payload ? preview.data : null;
+  useEffect(() => {
+    setError('');
+    setPreview(null);
+    if (!ready) return;
+    let ignore = false;
+    const timer = setTimeout(() => {
+      api('/api/v1/tests/preview', { method: 'POST', body: JSON.parse(payload) })
+        .then(({ data }) => {
+          if (!ignore) setPreview({ payload, data });
+        })
+        .catch((e) => {
+          if (!ignore) setError(e.message);
+        });
+    }, 180);
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
+  }, [payload, ready, refresh]);
 
-  const asked = Math.max(1, Math.min(65, Number(count) || 1));
-  const deliver = Math.min(asked, available);
-  const durationMinutes = Math.max(1, Math.min(180, Number(durationChoice === 'custom' ? customDuration : durationChoice) || 60));
+  function readFilters(event) {
+    if (kind !== 'CUSTOM') return;
+    const form = new FormData(event.currentTarget);
+    setAdvanced({
+      balance: form.get('balance'),
+      mode: form.get('mode'),
+      yearFrom: Number(form.get('yearFrom')) || undefined,
+      yearTo: Number(form.get('yearTo')) || undefined,
+      difficulty: form.get('difficulty') || undefined,
+      questionTypes: form.getAll('type'),
+    });
+  }
 
   function toggleSubject(value) {
-    setSelectedSubjects((current) => current.includes(value)
-      ? current.filter((item) => item !== value)
-      : [...current, value]);
+    setSelectedSubjects((current) =>
+      current.includes(value) ? current.filter((item) => item !== value) : [...current, value]
+    );
     setChapter('');
     setTopic('');
   }
 
   function selectAll() {
-    setSelectedSubjects((current) => current.length === subjects.length ? [] : [...subjects]);
+    setSelectedSubjects((current) => (current.length === subjects.length ? [] : [...subjects]));
     setChapter('');
     setTopic('');
   }
 
   async function onSubmit(event) {
     event.preventDefault();
-    if (!selectedSubjects.length) {
-      setError('Select at least one subject.');
-      return;
-    }
+    if (!current?.count || busy) return;
     setBusy(true);
-    setError('');
-    const form = new FormData(event.currentTarget);
     try {
       const result = await api('/api/v1/tests', {
         method: 'POST',
         body: {
-          subjects: selectedSubjects,
-          chapter: chapter || undefined,
-          topic: topic || undefined,
-          count: asked,
-          durationMinutes,
-          mode: form.get('mode'),
-          yearFrom: Number(form.get('yearFrom')) || undefined,
-          yearTo: Number(form.get('yearTo')) || undefined,
-          difficulty: form.get('difficulty') || undefined,
-          questionTypes: form.getAll('type'),
+          ...JSON.parse(payload),
+          seed: current.seed,
+          fingerprint: current.fingerprint,
         },
       });
       navigate(`/test/${result.data.id}`);
     } catch (err) {
+      if (err.status === 409) setRefresh((n) => n + 1);
       setError(err.message);
       setBusy(false);
     }
@@ -99,98 +143,239 @@ export default function GenerateForm() {
   if (loading) return <section className="card">Loading the question bank…</section>;
 
   return (
-    <form className="card" onSubmit={onSubmit}>
-      {rows.length === 0 && (
-        <p className="banner">
-          No published questions yet. Add some in Admin, or load the sample set with <b>npm run seed</b>.
-        </p>
-      )}
-      <section className="field">
-        <div className="subject-picker-heading">
-          <label>Subjects</label>
-          <button type="button" className="btn" onClick={selectAll}>
-            {subjects.length > 0 && selectedSubjects.length === subjects.length ? 'Deselect all' : 'Select all'}
+    <form className="card" onSubmit={onSubmit} onChange={readFilters}>
+      <div className="tabs">
+        {[
+          ['CUSTOM', 'Custom set'],
+          ['PAPER', 'Past paper'],
+          ['FULL', 'Full mock'],
+        ].map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)}>
+            {label}
           </button>
-        </div>
-        <div className="subject-picker">
-          {subjects.map((item) => (
-            <label className="subject-option" key={item}>
-              <input type="checkbox" checked={selectedSubjects.includes(item)} onChange={() => toggleSubject(item)} />
-              <span>{item}</span>
-            </label>
+        ))}
+      </div>
+      {kind === 'PAPER' && (
+        <section>
+          <h2>Replay a verified session</h2>
+          {papers.length === 0 && <p>No past papers are available yet.</p>}
+          {papers.map((p) => (
+            <div className="item" key={p.id}>
+              <button
+                type="button"
+                className="btn"
+                disabled={!!p.issues.length}
+                aria-pressed={paperId === p.id}
+                onClick={() => setPaperId(p.id)}
+              >
+                {p.id}
+              </button>
+              <p className="meta">{p.issues.join(' · ') || '65 questions · Original order · 180 minutes'}</p>
+            </div>
           ))}
-        </div>
-        <span className="meta">{selectedSubjects.length} of {subjects.length} subjects selected. Multi-subject tests are balanced using GATE subject weightage and available questions.</span>
-      </section>
-
-      <div className="grid section-gap">
-        <div className="field">
-          <label htmlFor="chapter">Chapter (optional)</label>
-          <select id="chapter" value={chapter} disabled={!singleSubject} onChange={(event) => { setChapter(event.target.value); setTopic(''); }}>
-            <option value="">Any chapter</option>
-            {chapters.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="topic">Topic (optional)</label>
-          <select id="topic" value={topic} disabled={!singleSubject} onChange={(event) => setTopic(event.target.value)}>
-            <option value="">Any topic</option>
-            {topics.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="count">Number of questions (max 65)</label>
-          <input id="count" type="number" min="1" max="65" value={count} onChange={(event) => setCount(event.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="duration">Test duration</label>
-          <select id="duration" value={durationChoice} onChange={(event) => setDurationChoice(event.target.value)}>
-            <option value="30">30 minutes</option>
-            <option value="60">1 hour</option>
-            <option value="90">1 hour 30 minutes</option>
-            <option value="120">2 hours</option>
-            <option value="150">2 hours 30 minutes</option>
-            <option value="180">3 hours</option>
-            <option value="custom">Custom duration</option>
-          </select>
-        </div>
-        {durationChoice === 'custom' && (
-          <label className="field">Custom duration (1–180 minutes)
-            <input type="number" min="1" max="180" value={customDuration} onChange={(event) => setCustomDuration(event.target.value)} />
-          </label>
+        </section>
+      )}
+      {kind === 'FULL' && (
+        <p>65 reviewed questions · 180 minutes · 15 aptitude, 13 mathematics and 72 core marks.</p>
+      )}
+      <fieldset
+        disabled={kind !== 'CUSTOM'}
+        hidden={kind !== 'CUSTOM'}
+        style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+      >
+        {rows.length === 0 && (
+          <p className="banner">
+            No questions available yet. <Link to="/lab">Try the scheduling lab</Link>.
+          </p>
         )}
-      </div>
+        <section className="field">
+          <div className="subject-picker-heading">
+            <label>Subjects</label>
+            <button type="button" className="btn" onClick={selectAll}>
+              {subjects.length > 0 && selectedSubjects.length === subjects.length
+                ? 'Deselect all'
+                : 'Select all'}
+            </button>
+          </div>
+          <div className="subject-picker">
+            {subjects.map((item) => (
+              <label className="subject-option" key={item}>
+                <input
+                  type="checkbox"
+                  checked={selectedSubjects.includes(item)}
+                  onChange={() => toggleSubject(item)}
+                />
+                <span>{item}</span>
+              </label>
+            ))}
+          </div>
+          <span className="meta">
+            {selectedSubjects.length} of {subjects.length} subjects selected. Adjust the approximate subject
+            balance in filters.
+          </span>
+        </section>
 
-      <label className="field section-gap">Practice mode
-        <select name="mode" defaultValue={query.get('mode') === 'WEAK' ? 'WEAK' : 'FRESH'}>
-          <option value="FRESH">Fresh questions first</option>
-          <option value="WEAK">Weak questions first</option>
-          <option value="CUSTOM">Random selection</option>
-        </select>
-      </label>
-      <details className="section-gap">
-        <summary>Year, difficulty and question type</summary>
         <div className="grid section-gap">
-          <label className="field">From year<input name="yearFrom" type="number" min="1991" /></label>
-          <label className="field">Through year<input name="yearTo" type="number" min="1991" /></label>
-          <label className="field">Difficulty<select name="difficulty">
-            <option value="">Any difficulty</option>
-            {['Easy', 'Medium', 'Hard'].map((value) => <option key={value}>{value}</option>)}
-          </select></label>
-          <fieldset className="check-list"><legend>Question types</legend>
-            {['MCQ', 'MSQ', 'NAT'].map((value) => <label key={value}><input type="checkbox" name="type" value={value} />{value}</label>)}
-          </fieldset>
+          <div className="field">
+            <label htmlFor="chapter">Chapter (optional)</label>
+            <select
+              id="chapter"
+              value={chapter}
+              disabled={!singleSubject}
+              onChange={(event) => {
+                setChapter(event.target.value);
+                setTopic('');
+              }}
+            >
+              <option value="">Any chapter</option>
+              {chapters.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="topic">Topic (optional)</label>
+            <select
+              id="topic"
+              value={topic}
+              disabled={!singleSubject}
+              onChange={(event) => setTopic(event.target.value)}
+            >
+              <option value="">Any topic</option>
+              {topics.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="count">Number of questions (max 65)</label>
+            <input
+              id="count"
+              type="number"
+              min="1"
+              max="65"
+              value={count}
+              onChange={(event) => setCount(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="duration">Test duration</label>
+            <select
+              id="duration"
+              value={durationChoice}
+              onChange={(event) => setDurationChoice(event.target.value)}
+            >
+              <option value="30">30 minutes</option>
+              <option value="60">1 hour</option>
+              <option value="90">1 hour 30 minutes</option>
+              <option value="120">2 hours</option>
+              <option value="150">2 hours 30 minutes</option>
+              <option value="180">3 hours</option>
+              <option value="custom">Custom duration</option>
+            </select>
+          </div>
+          {durationChoice === 'custom' && (
+            <label className="field">
+              Custom duration (1–180 minutes)
+              <input
+                type="number"
+                min="1"
+                max="180"
+                value={customDuration}
+                onChange={(event) => setCustomDuration(event.target.value)}
+              />
+            </label>
+          )}
         </div>
-      </details>
-      <div className="actions">
-        <button className="btn btn-primary" type="submit" disabled={!selectedSubjects.length || available === 0 || busy}>
-          {busy ? 'Building the test…' : `Generate ${deliver || ''} question${deliver === 1 ? '' : 's'}`.trim()}
+
+        <label className="field section-gap">
+          Practice mode
+          <select name="mode" defaultValue={query.get('mode') === 'WEAK' ? 'WEAK' : 'FRESH'}>
+            <option value="FRESH">Fresh questions first</option>
+            <option value="WEAK">Weak questions first</option>
+            <option value="CUSTOM">Random selection</option>
+          </select>
+        </label>
+        <details className="section-gap">
+          <summary>Year, difficulty, type and balance</summary>
+          <div className="grid section-gap">
+            <label className="field">
+              Subject balance
+              <select name="balance">
+                <option value="weighted">Approximate subject weights</option>
+                <option value="equal">Even split when available</option>
+              </select>
+            </label>
+            <label className="field">
+              From year
+              <input name="yearFrom" type="number" min="1991" />
+            </label>
+            <label className="field">
+              Through year
+              <input name="yearTo" type="number" min="1991" />
+            </label>
+            <label className="field">
+              Difficulty
+              <select name="difficulty">
+                <option value="">Any difficulty</option>
+                {['Easy', 'Medium', 'Hard'].map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+            <fieldset className="check-list">
+              <legend>Question types</legend>
+              {['MCQ', 'MSQ', 'NAT'].map((value) => (
+                <label key={value}>
+                  <input type="checkbox" name="type" value={value} />
+                  {value}
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        </details>
+      </fieldset>
+      <div className="preview" aria-live="polite">
+        {current ? (
+          <>
+            <strong>
+              {current.count} of {current.available} available · {current.marks} marks ·{' '}
+              {current.durationMinutes} min
+            </strong>
+            <p className="meta">
+              {current.subjects.map((s) => s.name + ' × ' + s.count + ' (' + s.marks + ' marks)').join(' · ')}
+            </p>
+            {current.count === 0 ? (
+              <p>Broaden your filters to find questions.</p>
+            ) : (
+              kind === 'CUSTOM' &&
+              current.count < count && (
+                <p className="banner">
+                  Only {current.count} match. Starting accepts this shorter set with your selected timer.
+                </p>
+              )
+            )}
+          </>
+        ) : (
+          !error && (ready ? 'Checking availability…' : 'Choose a subject or paper to preview your test.')
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="btn btn-primary" disabled={!current?.count || busy}>
+          {busy
+            ? 'Starting…'
+            : current?.count
+              ? 'Start ' + current.count + (current.count === 1 ? ' question' : ' questions')
+              : 'Start test'}
         </button>
-        <span className="meta">
-          {selectedSubjects.length ? `${available} published question${available === 1 ? '' : 's'} available · ${durationMinutes} minute timer` : 'Select one or more subjects to continue'}
-        </span>
       </div>
-      {error && <p className="error">{error}</p>}
     </form>
   );
 }

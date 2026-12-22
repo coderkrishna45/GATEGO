@@ -17,10 +17,10 @@ function subjectWeight(subject) {
   return match ? match[1] : 1;
 }
 
-function allocateSubjectCounts(availability, requested) {
+function allocateSubjectCounts(availability, requested, balance='weighted') {
   const entries = Object.entries(availability)
     .filter(([, count]) => count > 0)
-    .map(([subject, count]) => ({ subject, available: count, weight: subjectWeight(subject), allocated: 0 }));
+    .map(([subject, count]) => ({ subject, available: count, weight: balance==='equal'?1:subjectWeight(subject), allocated: 0 }));
   const totalAvailable = entries.reduce((sum, item) => sum + item.available, 0);
   let remaining = Math.min(requested, totalAvailable);
 

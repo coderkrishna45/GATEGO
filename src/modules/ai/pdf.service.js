@@ -15,22 +15,29 @@ const mark = z.union([z.literal(1), z.literal(2)]);
 const keyIdentity = z.object({ ...identity, questionType: type.nullable(), marks: mark.nullable() });
 const keySchema = z.object({ rows: z.array(z.string()), moreOnPage: z.boolean() });
 const paperSchema = z.object({
-  rows: z.array(z.object({
-    ...identity,
-    text: z.string().min(1),
-    options: z.array(z.object({ key: z.string(), text: z.string() })),
-    questionType: type,
-    marks: mark,
-    taxonomy: z.object({
-      subject: z.enum(subjects), chapter: z.string(), topic: z.string(), subtopic: z.string(),
-      difficulty: z.enum(['Easy', 'Medium', 'Hard']),
-    }),
-    figures: z.array(z.object({
-      target: z.string(),
-      page: z.number().int().positive(),
-      bbox_2d: z.array(z.number().min(0).max(1000)).length(4).nullable(),
-    })),
-  })),
+  rows: z.array(
+    z.object({
+      ...identity,
+      text: z.string().min(1),
+      options: z.array(z.object({ key: z.string(), text: z.string() })),
+      questionType: type,
+      marks: mark,
+      taxonomy: z.object({
+        subject: z.enum(subjects),
+        chapter: z.string(),
+        topic: z.string(),
+        subtopic: z.string(),
+        difficulty: z.enum(['Easy', 'Medium', 'Hard']),
+      }),
+      figures: z.array(
+        z.object({
+          target: z.string(),
+          page: z.number().int().positive(),
+          bbox_2d: z.array(z.number().min(0).max(1000)).length(4).nullable(),
+        })
+      ),
+    })
+  ),
   moreOnPage: z.boolean(),
   lastRowContinues: z.boolean(),
 });
@@ -44,9 +51,13 @@ function parseKey(line) {
   const fields = line.split('|').map((value) => value.trim());
   const [section, number, kind, marks, raw] = fields;
   const result = keyIdentity.safeParse({
-    section, questionNumber: Number(number), questionType: kind === '?' ? null : kind, marks: marks === '?' ? null : Number(marks),
+    section,
+    questionNumber: Number(number),
+    questionType: kind === '?' ? null : kind,
+    marks: marks === '?' ? null : Number(marks),
   });
-  if (!result.success || fields.length !== 5) throw fail(422, 'Could not read an answer key row. Check the official key.');
+  if (!result.success || fields.length !== 5)
+    throw fail(422, 'Could not read an answer key row. Check the official key.');
   let answer = null;
   if (kind !== 'NAT' && /^[A-D](?:[,; ]+[A-D])*$/.test(raw)) {
     answer = raw.split(/[,; ]+/);
@@ -59,28 +70,42 @@ function parseKey(line) {
     }
   }
   const note = answer === null ? `Verify the official answer (${raw || 'missing'}).` : '';
-  return { ...result.data, answer, note };
+  return { ...result.data, answer, note, raw: line, awardAll: /^MTA\*?$/i.test(raw) };
 }
 
-// Accept a single unambiguous table layout. If any line is unclear, send the
-// entire page to vision so that local and model rows can never overlap.
+function normalizeSet(value) {
+  return value?.toUpperCase().replace(/^CS-(\d+)$/, 'CS$1');
+}
+function conflictingSet(text, paperSet) {
+  return (text.match(/\bCS-?\d+\b/gi) || []).some((token) => normalizeSet(token) !== normalizeSet(paperSet));
+}
+// Match complete layouts only. Never mix partial table reads with vision rows.
 function readKeyTable(text, paperSet) {
-  const lines = text.split('\n').map((line) => line.trim().replace(/\s+/g, ' ')).filter(Boolean);
-  const header = lines.findIndex((line) => /^Q\. ?No\.? Section Question Type Marks Key ?\/ ?Range$/i.test(line));
-  if (header < 0 || lines.length === header + 1) return null;
-  if (lines.slice(0, header).some((line) => /^\d/.test(line))) return null;
-  const sets = text.match(/\bCS\d+\b/gi) || [];
-  if (sets.some((set) => set.toUpperCase() !== paperSet)) return null;
+  if (conflictingSet(text, paperSet)) return null;
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim().replace(/\s+/g, ' '))
+    .filter((l) => l && !/^Page \d+ of \d+$/i.test(l));
+  const header = lines.findIndex((l) => /^Q\. ?No\.? /i.test(l));
+  if (header < 0 || lines.slice(0, header).some((l) => /^\d/.test(l))) return null;
+  const columns = lines[header]
+    .replace(/^Q\. ?No\.? /i, '')
+    .replace(/Question Type/i, 'Type')
+    .replace(/Key ?\/ ?Range/i, 'Key');
+  if (!['Section Type Marks Key', 'Session Type Section Key Marks'].includes(columns)) return null;
   const rows = [];
   for (const line of lines.slice(header + 1)) {
-    const match = /^(\d+) (GA|CS) (MCQ|MSQ|NAT) ([12]) (.+)$/.exec(line);
-    if (!match) return null;
-    const [, number, section, kind, marks, answer] = match;
+    const old = /^(\d+) (GA|CS) (MCQ|MSQ|NAT) ([12]) (.+)$/.exec(line);
+    const modern = /^(\d+) (\d+) (MCQ|MSQ|NAT) (GA|CS(?:-?\d+)?) (.+) ([12])$/.exec(line);
+    if (columns.startsWith('Session') ? !modern : !old) return null;
+    const [, number, section, kind, marks, answer] = modern
+      ? [null, modern[1], modern[4] === 'GA' ? 'GA' : 'CS', modern[3], modern[6], modern[5]]
+      : old;
     const row = parseKey([section, number, kind, marks, answer].join('|'));
-    if (row.answer === null) return null;
-    rows.push(row);
+    if (row.answer === null && !row.awardAll) return null;
+    rows.push({ ...row, session: modern?.[2], raw: line });
   }
-  return rows;
+  return rows.length ? rows : null;
 }
 
 function locateFigures({ figures, ...row }) {
@@ -109,7 +134,7 @@ Preserve wording, option letters, operators and parentheses. Use Markdown for co
 Classify into the GATE CS taxonomy. Graph theory belongs to Engineering Mathematics, graph algorithms to Algorithms.
 Use figures: [] for text only. For diagrams, graphs or images, supply one entry per target ("stem" or an option letter) with physical page and bbox_2d [xmin,ymin,xmax,ymax] normalized to 0–1000 from the top left of the whole page. Include arrows, axes, legends and labels. Exclude prose and other figures. Use null if bounds are unknown. Do not describe figures in the text.`;
 
-async function transcribe(paper, key, metadata) {
+async function transcribe(paper, key, metadata, job) {
   const usage = { requests: 0, tokens: 0 };
   let nextRequestAt = 0;
   async function readPage(pdf, page, name, schema, instructions, after) {
@@ -119,11 +144,23 @@ Return JSON. Use an empty rows array for pages with no applicable rows.
 ${instructions}
 ${after ? 'Resume immediately AFTER ' + after + ' on this same page. Omit all earlier rows.' : ''}
 Set moreOnPage true only if additional rows remain on THIS image after the returned batch.`;
+    const id = JSON.stringify([name, page, after || '']);
+    const cached = job?.cache.find((entry) => entry.id === id);
+    if (cached) {
+      usage.requests++;
+      usage.tokens = usage.tokens == null || cached.tokens == null ? null : usage.tokens + cached.tokens;
+      return structuredClone(cached.data);
+    }
+    await job?.progress(name, page, pdf.count, usage);
     const image = await pdf.render(page);
     const wait = nextRequestAt - Date.now();
     if (wait > 0) await sleep(wait);
     const { data, usage: pageUsage } = await requestJson({
-      name, schema, prompt, image, maxTokens: 1000,
+      name,
+      schema,
+      prompt,
+      image,
+      maxTokens: 1000,
     });
     // Allow both the 8K combined and 1K output tokens/minute buckets to refill.
     const tokens = pageUsage?.total_tokens;
@@ -131,7 +168,9 @@ Set moreOnPage true only if additional rows remain on THIS image after the retur
     nextRequestAt = Date.now() + Math.ceil(60000 * fraction);
     usage.requests++;
     usage.tokens = tokens == null || usage.tokens == null ? null : usage.tokens + tokens;
-    if (data.moreOnPage && !data.rows.length) throw fail(422, 'Could not read the remaining rows on this page');
+    if (data.moreOnPage && !data.rows.length)
+      throw fail(422, 'Could not read the remaining rows on this page');
+    await job?.save({ id, data, tokens }, usage);
     return data;
   }
 
@@ -142,7 +181,9 @@ Set moreOnPage true only if additional rows remain on THIS image after the retur
     keys.set(id, row);
   }
   for (let page = 1; page <= key.count; page++) {
-    const table = readKeyTable(await key.text(page), metadata.paperSet);
+    const text = await key.text(page);
+    if (conflictingSet(text, metadata.paperSet)) throw fail(422, 'The key belongs to a different CS set.');
+    const table = readKeyTable(text, metadata.paperSet);
     if (table) {
       table.forEach(addKey);
       continue;
@@ -159,15 +200,40 @@ Set moreOnPage true only if additional rows remain on THIS image after the retur
     throw fail(422, 'The answer key needs unique question rows from both GA and CS sections');
   }
 
+  if (job) {
+    const entries = [...keys.values()];
+    const sessions = new Set(entries.map((q) => q.session).filter(Boolean));
+    if (sessions.size > 1) throw fail(422, 'The key mixes exam sessions.');
+    if (
+      entries.length !== 65 ||
+      entries.some((q) => q.questionNumber > 65 || q.section !== (q.questionNumber <= 10 ? 'GA' : 'CS')) ||
+      entries.reduce((n, r) => n + r.marks, 0) !== 100 ||
+      entries.filter((q) => q.section === 'GA').reduce((n, r) => n + r.marks, 0) !== 15
+    ) {
+      throw fail(422, 'Expected a complete CS key with 65 questions, 15 GA marks and 100 marks total.');
+    }
+    const title = (await paper.text(1)).split('\n').slice(0, 6).join(' ');
+    if (conflictingSet(title, metadata.paperSet)) throw fail(422, 'Paper header and selected set disagree.');
+  }
   const extracted = [];
   let partial;
   for (let page = 1; page <= paper.count; page++) {
     let after;
     do {
       const instructions = `${paperInstructions}
-Next expected questions in key order: ${[...keys.values()].slice(0, 5).map((row) => [keyFor(row), row.questionType, row.marks].join(' ')).join(', ')}.
+Next expected questions in key order: ${[...keys.values()]
+        .slice(0, 5)
+        .map((row) => [keyFor(row), row.questionType, row.marks].join(' '))
+        .join(', ')}.
 ${partial ? 'Complete this partial question first, preserving its content and figure locations: ' + JSON.stringify(partial) : ''}`;
-      const { rows, moreOnPage, lastRowContinues } = await readPage(paper, page, 'questions', paperSchema, instructions, after);
+      const { rows, moreOnPage, lastRowContinues } = await readPage(
+        paper,
+        page,
+        'questions',
+        paperSchema,
+        instructions,
+        after
+      );
       if (partial && (!rows.length || keyFor(rows[0]) !== keyFor(partial))) {
         throw fail(422, `Could not match the continuation of question ${keyFor(partial)}`);
       }
@@ -175,19 +241,30 @@ ${partial ? 'Complete this partial question first, preserving its content and fi
       partial = lastRowContinues && !moreOnPage ? rows.pop() : null;
       for (const row of rows) {
         const id = keyFor(row);
-        if (!keys.has(id)) throw fail(422, `Unexpected or duplicate question ${id}. Check the paper and answer key match`);
-        extracted.push({ ...locateFigures(row), key: keys.get(id) });
+        if (!keys.has(id))
+          throw fail(422, `Unexpected or duplicate question ${id}. Check the paper and answer key match`);
+        extracted.push({ ...locateFigures(row), sourcePage: page, key: keys.get(id) });
         keys.delete(id);
       }
     } while (after);
   }
-  if (partial || keys.size) throw fail(422, `Missing or incomplete question rows ${[...keys.keys()].join(', ')}. Check the paper and answer key match`);
+  if (partial || keys.size)
+    throw fail(
+      422,
+      `Missing or incomplete question rows ${[...keys.keys()].join(', ')}. Check the paper and answer key match`
+    );
+  if (
+    job &&
+    (extracted.reduce((n, r) => n + r.marks, 0) !== 100 ||
+      extracted.filter((r) => r.section === 'GA').reduce((n, r) => n + r.marks, 0) !== 15)
+  )
+    throw fail(422, 'Paper mark totals do not match the CS blueprint.');
   return { rows: await attachFigures(paper.file, extracted), usage };
 }
 
-async function extractPaper(paperBuffer, keyBuffer, metadata) {
+async function extractPaper(paperBuffer, keyBuffer, metadata, job) {
   groqKey();
-  return withPdfs(paperBuffer, keyBuffer, (paper, key) => transcribe(paper, key, metadata));
+  return withPdfs(paperBuffer, keyBuffer, (paper, key) => transcribe(paper, key, metadata, job));
 }
 
-module.exports = { extractPaper, transcribe, parseKey, readKeyTable };
+module.exports = { extractPaper, transcribe, parseKey, readKeyTable, normalizeSet };

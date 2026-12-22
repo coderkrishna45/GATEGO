@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-22",
+  "source": "Development fixtures and local 2026 keys. Reference transcribed by the assistant from rendered pages. No independent human validation.",
+  "version": "fcfs-1",
+  "solver": {
+    "checked": 15625,
+    "disagreements": 0
+  },
+  "samples": {
+    "total": 32,
+    "worked": 32,
+    "mcqKeys": {
+      "A": 6,
+      "B": 5,
+      "C": 5,
+      "D": 5
+    },
+    "allB": 0
+  },
+  "keys": [
+    {
+      "set": "CS1",
+      "pages": [
+        37,
+        28
+      ],
+      "localPages": 2,
+      "rows": 65,
+      "signature": "e8fadfe57dc666d156fafb9b69c42c1b4c87a6b18445ac859e5edb10e41146e0",
+      "distinctIds": 65,
+      "marks": 100,
+      "elapsedMs": 74,
+      "modelRequests": 0,
+      "fidelity": {
+        "expected": 65,
+        "exact": 65,
+        "percent": 100,
+        "missing": [],
+        "mismatches": [],
+        "unexpected": []
+      }
+    },
+    {
+      "set": "CS2",
+      "pages": [
+        37,
+        28
+      ],
+      "localPages": 2,
+      "rows": 65,
+      "signature": "f988b3a91a72adfd9b87db610ddcc9636f4fd2f7faf94353197314f324088321",
+      "distinctIds": 65,
+      "marks": 100,
+      "elapsedMs": 68,
+      "modelRequests": 0,
+      "fidelity": {
+        "expected": 65,
+        "exact": 65,
+        "percent": 100,
+        "missing": [],
+        "mismatches": [],
+        "unexpected": []
+      }
+    }
+  ],
+  "localAnalytics": {
+    "questions": 1024,
+    "outcomes": 4096,
+    "results": [
+      {
+        "paths": [
+          "summary",
+          "concept-map"
+        ],
+        "runs": 30,
+        "bytes": 10958,
+        "p95ms": 42.2
+      },
+      {
+        "paths": [
+          "summary"
+        ],
+        "runs": 30,
+        "bytes": 6248,
+        "p95ms": 32.5
+      }
+    ]
+  }
+}

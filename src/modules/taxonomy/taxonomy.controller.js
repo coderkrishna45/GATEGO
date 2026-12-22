@@ -4,7 +4,7 @@ const { sendError } = require('../../utils/http');
 exports.getTree = async (req, res) => {
   try {
     const rows = await Question.aggregate([
-      { $match: { status: 'PUBLISHED' } },
+      { $match: { status: 'PUBLISHED', awardAll: { $ne:true } } },
       {
         $group: {
           _id: {

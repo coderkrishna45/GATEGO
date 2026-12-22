@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
+import { useAuth } from './Auth';
 import MathText from './MathText';
 import { FigureImages } from './FigureImages';
-import { formatDuration, formatMarks, formatPercent, sourceLabel } from '../lib/format';
+import {
+  keyLabel,
+  formatClock,
+  formatDuration,
+  formatMarks,
+  formatPercent,
+  labFor,
+  sourceLabel,
+} from '../lib/format';
 
 function answerLabel(answer) {
   if (answer === null || answer === undefined) return 'Unanswered';
@@ -12,21 +21,86 @@ function answerLabel(answer) {
   return String(answer);
 }
 
+function Replay({ test }) {
+  const [index, setIndex] = useState(0);
+  const events = test.events || [];
+  if (!events.length) return <p>No saved events for this attempt.</p>;
+  const event = events[index];
+  const question = test.questions.find((q) => q.order === event.order);
+  const changes = events.slice(0, index + 1).filter((e) => e.order === event.order && e.action === 'Answer');
+  return (
+    <div className="stack">
+      <label className="field">
+        Event {index + 1} of {events.length}
+        <input
+          type="range"
+          min="0"
+          max={events.length - 1}
+          value={index}
+          onChange={(e) => setIndex(+e.target.value)}
+        />
+      </label>
+      <div className="actions">
+        <button className="btn" disabled={!index} onClick={() => setIndex((i) => i - 1)}>
+          Previous event
+        </button>
+        <button className="btn" disabled={index === events.length - 1} onClick={() => setIndex((i) => i + 1)}>
+          Next event
+        </button>
+      </div>
+      <div aria-live="polite">
+        <b>
+          {formatClock(event.at)} · Q{event.order} · {event.action}
+        </b>
+        {event.delta != null && (
+          <span>
+            {' '}
+            · {event.delta > 0 ? '+' : ''}
+            {formatMarks(event.delta)} marks from this edit
+          </span>
+        )}
+        <MathText text={question.content.text} />
+        <p>Saved answers so far · {changes.map((e) => answerLabel(e.selected)).join(' → ') || 'None'}</p>
+      </div>
+      {test.eventsTruncated && <p>Showing only the last 2,000 events.</p>}
+    </div>
+  );
+}
+
 export default function Result() {
   const { id } = useParams();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [test, setTest] = useState(null);
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState('All');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api(`/api/v1/tests/${id}`).then(({ data }) => setTest(data)).catch((error) => setError(error.message));
+    api(`/api/v1/tests/${id}`)
+      .then(({ data }) => {
+        const key = 'draft:' + user.id + ':' + id;
+        if (data.status === 'SUBMITTED' && sessionStorage.getItem(key)) {
+          sessionStorage.removeItem(key);
+          sessionStorage.setItem('expired:' + id, '1');
+        }
+        setTest(data);
+      })
+      .catch((error) => setError(error.message));
   }, [id]);
 
-  async function retry() {
+  async function retry(skipped) {
     setBusy(true);
     setError('');
     try {
-      const { data } = await api('/api/v1/tests', { method: 'POST', body: { mode: 'INCORRECT_RETRY', sourceAttemptId: id, count: test.counts.wrong } });
+      const { data } = await api('/api/v1/tests', {
+        method: 'POST',
+        body: {
+          mode: skipped ? 'SKIPPED_RETRY' : 'INCORRECT_RETRY',
+          sourceAttemptId: id,
+          count: skipped ? test.counts.unattempted : test.counts.wrong,
+          durationMinutes: Math.min(180, 3 * (skipped ? test.counts.unattempted : test.counts.wrong)),
+        },
+      });
       navigate(`/test/${data.id}`);
     } catch (error) {
       setError(error.message);
@@ -39,34 +113,177 @@ export default function Result() {
   const { score, counts } = test;
   const metrics = [
     ['Score', `${formatMarks(score.obtained)} / ${formatMarks(score.maximum)}`],
-    ['Accuracy', formatPercent(score.accuracy)],
-    ['Correct', counts.correct], ['Incorrect', counts.wrong], ['Skipped', counts.unattempted],
+    ['Answered accuracy', formatPercent(score.accuracy)],
+    ['Correct', counts.correct],
+    ['Incorrect', counts.wrong],
+    ['Skipped', counts.unattempted],
   ];
-  return <main className="wrap">
-    <h1>Test result</h1>
-    <p className="meta">Time taken {formatDuration(test.timeTakenSeconds)}</p>
-    <div className="stats">{metrics.map(([label, value]) => <div className="stat" key={label}>{label}<b>{value}</b></div>)}</div>
-    <div className="actions">
-      {counts.wrong > 0 && <button className="btn btn-primary" disabled={busy} onClick={retry}>Practice incorrect questions</button>}
-      <Link className="btn" to="/">Build another test</Link>
-    </div>
-    {error && <p className="error" role="alert">{error}</p>}
-    <h2>Question review</h2>
-    <div className="review-list">{test.questions.map((question) => {
-      const status = question.isCorrect ? 'correct' : question.attempted ? 'wrong' : 'skipped';
-      const correct = [question.correct_ans].flat();
-      const selected = [question.selected].flat();
-      return <article key={question.id} className={`review ${status}`}>
-        <div className="pills"><span className="pill">Question {question.order}</span><span className="pill">{sourceLabel(question)}</span><span className="pill">{status}</span><span className="pill">{formatMarks(question.marksAwarded)} marks</span></div>
-        <MathText className="question-text" text={question.content.text} />
-        <FigureImages content={question.content} />
-        {question.options.map((option) => <div key={option.key} className={`review-option ${correct.includes(option.key) ? 'right' : selected.includes(option.key) ? 'miss' : ''}`}>
-          <strong>{option.key}</strong>
-          <MathText text={option.text} expression />
-          <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
-        </div>)}
-        <div className="meta section-gap">Your answer <b>{answerLabel(question.selected)}</b> · {question.origin === 'SAMPLE' ? 'Correct answer' : 'Official answer'} <b>{answerLabel(question.correct_ans)}</b></div>
-      </article>;
-    })}</div>
-  </main>;
+  return (
+    <main className="wrap">
+      <h1>Test result</h1>
+      {sessionStorage.getItem('expired:' + id) && (
+        <p className="banner">
+          Some edits were unconfirmed. Only answers accepted by the server before submission or expiry count.
+        </p>
+      )}
+      <p>
+        {counts.correct + counts.wrong} of {counts.total} attempted ·{' '}
+        {test.questions.filter((q) => q.visited || q.attempted).length} opened
+      </p>
+      <p className="meta">
+        Elapsed time {formatDuration(test.timeTakenSeconds)} · Time per question is an estimate and can
+        include idle time.
+      </p>
+      {test.questions.some((q) => q.awardAll) && (
+        <p>
+          {test.questions.filter((q) => q.awardAll).length} credited to everyone and excluded from accuracy.
+        </p>
+      )}
+      {test.topics?.length > 0 && (
+        <details className="card">
+          <summary>Marks by topic</summary>
+          {test.topics.map((t, i) => (
+            <p key={i}>
+              {t.subject} · {t.topic} · {formatMarks(t.obtained)} / {formatMarks(t.maximum)} ·{' '}
+              {formatPercent(t.accuracy)} answered accuracy
+            </p>
+          ))}
+        </details>
+      )}
+      <div className="stats">
+        {metrics.map(([label, value]) => (
+          <div className="stat" key={label}>
+            {label}
+            <b>{value}</b>
+          </div>
+        ))}
+      </div>
+      <div className="actions">
+        {counts.wrong > 0 && (
+          <button className="btn btn-primary" disabled={busy} onClick={() => retry(false)}>
+            Practice incorrect questions
+          </button>
+        )}
+        {counts.unattempted > 0 && (
+          <button className="btn" disabled={busy} onClick={() => retry(true)}>
+            Retry skipped
+          </button>
+        )}
+        <Link className="btn" to="/mock">
+          Build another test
+        </Link>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <details className="card section-gap">
+        <summary>Attempt replay · {test.events?.length || 0} saved events</summary>
+        <p className="meta">
+          Server times from start. Question times are estimates. Only saved changes are included.
+        </p>
+        <Replay test={test} />
+        <small>
+          Blueprint {test.blueprint} · Seed {test.seed}
+        </small>
+      </details>
+      <h2>Question review</h2>
+      <div className="tabs">
+        {['All', 'Wrong', 'Skipped', 'Marked', 'Slow'].map((v) => (
+          <button key={v} onClick={() => setFilter(v)} aria-pressed={filter === v}>
+            {v}
+          </button>
+        ))}
+      </div>
+      {filter === 'Slow' && (
+        <p>
+          Above the planned average of {Math.round(test.durationSeconds / counts.total)} sec per question.
+        </p>
+      )}
+      <div className="review-list">
+        {test.questions.map((question) => {
+          const status = question.awardAll
+            ? 'credited'
+            : question.isCorrect
+              ? 'correct'
+              : question.attempted
+                ? 'wrong'
+                : 'skipped';
+          if (
+            filter !== 'All' &&
+            !(filter === 'Marked'
+              ? question.markedForReview
+              : filter === 'Slow'
+                ? question.timeTakenSeconds > test.durationSeconds / counts.total
+                : status === filter.toLowerCase())
+          )
+            return null;
+          const correct = [question.correct_ans].flat();
+          const selected = [question.selected].flat();
+          return (
+            <details key={question.id} className={`review ${status}`}>
+              <summary>
+                Q{question.order} · {status} · {formatMarks(question.marksAwarded)} marks ·{' '}
+                {formatDuration(question.timeTakenSeconds)} {question.markedForReview ? '· Flagged' : ''} ·{' '}
+                {question.taxonomy.topic}
+              </summary>
+              <div className="pills">
+                <span className="pill">Question {question.order}</span>
+                <span className="pill">{sourceLabel(question)}</span>
+                <span className="pill">{status}</span>
+                <span className="pill">{formatMarks(question.marksAwarded)} marks</span>
+              </div>
+              <MathText className="question-text" text={question.content.text} />
+              <FigureImages content={question.content} alt={question.figureAlt} />
+              {(question.updatedSinceAttempt || question.unavailable) && (
+                <p className="banner">
+                  This question has {question.unavailable ? 'left the bank' : 'changed since this attempt'}.
+                  This result and timed retries keep the original version.
+                </p>
+              )}
+              {question.options.map((option) => (
+                <div
+                  key={option.key}
+                  className={`review-option ${correct.includes(option.key) ? 'right' : selected.includes(option.key) ? 'miss' : ''}`}
+                >
+                  <strong>{option.key}</strong>
+                  <MathText text={option.text} expression />
+                  <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
+                </div>
+              ))}
+              <div className="meta section-gap">
+                Your answer <b>{answerLabel(question.selected)}</b> · {keyLabel(question)}{' '}
+                <b>{answerLabel(question.correct_ans)}</b>
+              </div>
+              <MathText text={question.explanation} />
+              {question.commonError && <p>{question.commonError}</p>}
+              {question.source && <p>{question.source}</p>}
+              {question.awardAll ? (
+                <p>Marks awarded to everyone. Excluded from learning evidence.</p>
+              ) : (
+                <div className="actions">
+                  {!question.unavailable && (
+                    <Link className="btn" to={'/practice/' + question.id}>
+                      {question.updatedSinceAttempt ? 'See updated version' : 'Practise again'}
+                    </Link>
+                  )}
+                  <Link
+                    className="btn"
+                    to={
+                      '/practice?' +
+                      new URLSearchParams({ subject: question.taxonomy.subject, status: 'UNSOLVED' })
+                    }
+                  >
+                    New exercise in this subject
+                  </Link>
+                  {labFor(question) && <Link to={labFor(question)}>Open related lab</Link>}
+                </div>
+              )}
+            </details>
+          );
+        })}
+      </div>
+    </main>
+  );
 }

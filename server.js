@@ -19,6 +19,7 @@ async function start() {
     }
   }
   await connectDB();
+  require("./src/modules/pyq/admin.routes").startWorker();
   const server = app.listen(port, '0.0.0.0', () => console.log(`GATEGO listening on ${port} (${storage} figure storage)`));
   server.on('error', (error) => {
     console.error('HTTP server failed', error.code || error.name);

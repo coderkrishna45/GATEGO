@@ -1,8 +1,21 @@
 const { defaultNegativeMarking } = require('../modules/pyq/answers');
 
+const {suggest,version} = require('../modules/taxonomy/skills');
+const lessons = require('./lessons');
+const letters = 'BDACCABDDBACDCABABDAC';
+let single = 0;
 function sample(question) {
+  const [hint, explanation, commonError] = lessons[question.seedKey.slice(7)];
+  if (question.question_type === 'MCQ') {
+    const correct = question.options.find(o => o.key === question.correct_ans);
+    const target = question.options.find(o => o.key === letters[single]);
+    single++;
+    [target.text, correct.text] = [correct.text, target.text];
+    question.correct_ans = target.key;
+  }
   return {
-    exam: 'GATE',
+    exam: 'GATE', hint, explanation, commonError,
+    skillId: suggest(question.taxonomy)[0]?.id, skillVersion: version,
     paper: 'CS',
     year: 2024,
     origin: 'SAMPLE',
@@ -57,7 +70,7 @@ module.exports = [
     marks: 1,
     taxonomy: { subject: 'Operating Systems', chapter: 'Process Management', topic: 'CPU Scheduling', subtopic: 'SRTF', difficulty: 'Easy' },
     content: { text: 'Which policy can starve a long CPU-bound process when shorter processes keep arriving?' },
-    options: options([['A', 'FCFS'], ['B', 'Round robin with a fixed quantum'], ['C', 'Shortest remaining time first'], ['D', 'First-come first-served with a FIFO ready queue']]),
+    options: options([['A', 'FCFS'], ['B', 'Round robin with a fixed quantum'], ['C', 'Shortest remaining time first'], ['D', 'Round robin with a larger fixed quantum']]),
     correct_ans: 'C',
   }),
   sample({

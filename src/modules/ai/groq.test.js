@@ -23,12 +23,39 @@ function mockGroq(t, ...replies) {
   return calls;
 }
 
-const taxonomy = { subject: 'Algorithms', chapter: 'Sorting', topic: 'Merge sort', subtopic: '', difficulty: 'Easy' };
-const classification = { ...taxonomy, question_type: 'MCQ', suggested_marks: 1 };
+const taxonomy = {
+  subject: 'Algorithms',
+  chapter: 'Sorting',
+  topic: 'Merge sort',
+  subtopic: '',
+  difficulty: 'Easy',
+};
+const classification = { ...taxonomy, suggested_skill: 'UNMAPPED', question_type: 'MCQ', suggested_marks: 1 };
 const pdf = { count: 1, text: async () => '', render: async (page) => Buffer.from('page' + page) };
 const key = { rows: ['GA|1|MCQ|1|B', 'CS|2|NAT|2|-2.5 to -1'], moreOnPage: false };
-const ga = { section: 'GA', questionNumber: 1, text: 'Pick one.', options: [{ key: 'A', text: 'a' }, { key: 'B', text: 'b' }], marks: 1, questionType: 'MCQ', taxonomy, figures: [] };
-const cs = { section: 'CS', questionNumber: 2, text: 'How many?', options: [], marks: 2, questionType: 'NAT', taxonomy, figures: [] };
+const ga = {
+  section: 'GA',
+  questionNumber: 1,
+  text: 'Pick one.',
+  options: [
+    { key: 'A', text: 'a' },
+    { key: 'B', text: 'b' },
+  ],
+  marks: 1,
+  questionType: 'MCQ',
+  taxonomy,
+  figures: [],
+};
+const cs = {
+  section: 'CS',
+  questionNumber: 2,
+  text: 'How many?',
+  options: [],
+  marks: 2,
+  questionType: 'NAT',
+  taxonomy,
+  figures: [],
+};
 const questions = (...rows) => ({ rows, lastRowContinues: false, moreOnPage: false });
 
 test('classification sends options and a strict schema to Groq GPT-OSS', async (t) => {
@@ -52,10 +79,19 @@ test('missing configuration fails before network or Poppler access', async (t) =
 
 test('invalid model output is rejected and daily limits do not retry or expose provider details', async (t) => {
   t.mock.method(console, 'error', () => {});
-  const calls = mockGroq(t, { ...classification, subject: 'Other' },
-    new Response('sensitive provider details', { status: 429, headers: { 'retry-after': '10', 'x-ratelimit-remaining-requests': '0' } }));
+  const calls = mockGroq(
+    t,
+    { ...classification, subject: 'Other' },
+    new Response('sensitive provider details', {
+      status: 429,
+      headers: { 'retry-after': '10', 'x-ratelimit-remaining-requests': '0' },
+    })
+  );
   await assert.rejects(classifyQuestion('test'), { statusCode: 502 });
-  await assert.rejects(transcribe(pdf, pdf, {}), (error) => error.statusCode === 429 && !error.message.includes('sensitive'));
+  await assert.rejects(
+    transcribe(pdf, pdf, {}),
+    (error) => error.statusCode === 429 && !error.message.includes('sensitive')
+  );
   assert.equal(calls.length, 2);
 });
 
@@ -70,8 +106,12 @@ test('compact keys preserve MSQ, zero and ranges and flag ambiguous answers', ()
 });
 
 test('vision sends a single rendered page per request, resumes dense pages and reports usage', async (t) => {
-  const calls = mockGroq(t, key, { ...questions(ga), moreOnPage: true },
-    questions({ ...cs, figures: [{ target: 'stem', page: 1, bbox_2d: null }] }));
+  const calls = mockGroq(
+    t,
+    key,
+    { ...questions(ga), moreOnPage: true },
+    questions({ ...cs, figures: [{ target: 'stem', page: 1, bbox_2d: null }] })
+  );
   const { rows, usage } = await transcribe(pdf, pdf, { year: 2025, paperSet: 'CS1' });
   assert.deepEqual(usage, { requests: 3, tokens: 3 });
   assert.deepEqual(rows[0].key.answer, ['B']);
@@ -87,7 +127,12 @@ test('vision sends a single rendered page per request, resumes dense pages and r
 });
 
 test('a question split across pages is matched once', async (t) => {
-  const calls = mockGroq(t, key, { ...questions(ga, cs), lastRowContinues: true }, questions({ ...cs, text: 'How many nodes?' }));
+  const calls = mockGroq(
+    t,
+    key,
+    { ...questions(ga, cs), lastRowContinues: true },
+    questions({ ...cs, text: 'How many nodes?' })
+  );
   const { rows } = await transcribe({ ...pdf, count: 2 }, pdf, {});
   assert.equal(rows.length, 2);
   assert.equal(rows[1].text, 'How many nodes?');
@@ -102,7 +147,8 @@ test('rejects missing, duplicate or mismatched question IDs before importing', a
 });
 
 test('recognized key tables skip Groq and unclear layouts fall back to vision', async (t) => {
-  const table = 'GATE 2025 CS1\nQ. No. Section Question Type Marks Key / Range\n1   GA MCQ 1 B\n2 CS NAT 2 -2.5 to -1';
+  const table =
+    'GATE 2025 CS1\nQ. No. Section Question Type Marks Key / Range\n1   GA MCQ 1 B\n2 CS NAT 2 -2.5 to -1';
   assert.equal(readKeyTable(table, 'CS2'), null);
   assert.equal(readKeyTable(table + '\n3 CS', 'CS1'), null);
   const calls = mockGroq(t, questions(ga, cs));
@@ -110,4 +156,43 @@ test('recognized key tables skip Groq and unclear layouts fall back to vision', 
   assert.equal(calls.length, 1);
   assert.equal(usage.requests, 1);
   assert.deepEqual(rows[1].key.answer, { min: -2.5, max: -1 });
+});
+
+test('recover a full cached paper after interruption without re-requesting completed batches', async (t) => {
+  const calls = mockGroq(t);
+  const entries = Array.from({ length: 65 }, (_, i) => ({
+    ...cs,
+    questionNumber: i + 1,
+    section: i < 10 ? 'GA' : 'CS',
+    marks: i < 5 || (i >= 10 && i < 35) ? 1 : 2,
+  }));
+  const key = {
+    count: 1,
+    text: async () =>
+      [
+        'Q. No. Section Question Type Marks Key / Range',
+        ...entries.map((q) => [q.questionNumber, q.section, 'NAT', q.marks, 1].join(' ')),
+      ].join('\n'),
+  };
+  const job = {
+    cache: entries.map((q, i) => ({
+      id: JSON.stringify(['questions', i + 1, '']),
+      data: questions(q),
+      tokens: 4,
+    })),
+    save: () => assert.fail('cached page was reprocessed'),
+  };
+  const { rows, usage } = await transcribe({ ...pdf, count: 65 }, key, { year: 2026, paperSet: 'CS1' }, job);
+  assert.equal(calls.length, 0);
+  assert.equal(rows.length, 65);
+  assert.equal(usage.tokens, 260);
+  await assert.rejects(
+    transcribe(
+      pdf,
+      { ...key, text: async () => (await key.text()).split('\n').slice(0, -1).join('\n') },
+      { year: 2026, paperSet: 'CS1' },
+      job
+    ),
+    /complete CS key/
+  );
 });
