@@ -17,7 +17,7 @@ const GenerateSchema = z
     count: z.coerce.number().int().min(1).max(65).default(20),
     durationMinutes: z.coerce.number().int().min(1).max(180).default(60),
     mode: z
-      .enum(['FRESH', 'WEAK', 'INCORRECT_RETRY', 'SKIPPED_RETRY', 'CUSTOM', 'FULL', 'PAPER'])
+      .enum(['FRESH', 'WEAK', 'INCORRECT_RETRY', 'SKIPPED_RETRY', 'CUSTOM', 'SPRINT', 'FULL', 'PAPER'])
       .default('FRESH'),
     balance: z.enum(['equal', 'weighted']).default('weighted'),
     paperId: z.string().max(50).optional(),
@@ -38,6 +38,7 @@ const GenerateSchema = z
   .refine(
     (value) =>
       value.mode === 'FULL' ||
+      value.mode === 'SPRINT' ||
       (value.mode === 'PAPER'
         ? value.paperId
         : value.mode.endsWith('_RETRY')
@@ -125,6 +126,7 @@ function presentAttempt(attempt) {
         if (!submitted) return base;
         return {
           ...base,
+          workshop: question.skillId?.startsWith('study.') ? question.skillId.slice(6) : undefined,
           explanation: question.explanation,
           commonError: question.commonError,
           source: question.source,
@@ -206,6 +208,7 @@ function applyAnswers(attempt, body) {
 
 const metadata = 'taxonomy.subject marks section year paperSet questionNumber updatedAt reviewedAt';
 async function pickQuestions(parsed, userId) {
+  if (parsed.mode === 'SPRINT') return require('../study/generator').sprint(parsed);
   if (parsed.mode === 'PAPER') {
     const rows = (
       await Question.find({ status: 'PUBLISHED', origin: 'PYQ', paper: 'CS', paperSet: { $exists: true } })
@@ -353,7 +356,7 @@ async function generate(req, res, preview) {
       });
     if (parsed.fingerprint && signature !== parsed.fingerprint)
       throw fail(409, 'Questions changed. Check the updated preview before starting.');
-    if (!parsed.mode.endsWith('_RETRY')) {
+    if (parsed.mode !== 'SPRINT' && !parsed.mode.endsWith('_RETRY')) {
       const docs = await Question.find({
         _id: { $in: picked.map((q) => q._id) },
         status: 'PUBLISHED',
@@ -378,7 +381,7 @@ async function generate(req, res, preview) {
       userId: req.user._id,
       mode: parsed.mode,
       seed: parsed.seed,
-      blueprint: 'CS-2026-v1',
+      blueprint: parsed.mode === 'SPRINT' ? require('../study/course').version : 'CS-2026-v1',
       filters: {
         subject: parsed.subject || (parsed.subjects?.length === 1 ? parsed.subjects[0] : ''),
         subjects: parsed.subjects?.length ? parsed.subjects : parsed.subject ? [parsed.subject] : [],
@@ -491,6 +494,7 @@ exports.getTest = async (req, res) => {
       for (const q of data.questions) {
         const item = current.get(q.id);
         q.unavailable = item?.status !== 'PUBLISHED';
+        if (q.workshop) q.generatedCase = true;
         q.updatedSinceAttempt = Boolean(item && q.version && +item.updatedAt > +q.version);
       }
     }

@@ -239,11 +239,11 @@ function BankQuestions({ query, taxonomy, setFilter, setPage, reset }) {
               onChange={(event) => setFilter('year', event.target.value)}
             >
               <option value="">Any year</option>
-              {[
-                ...new Set([...(taxonomy?.years || []).map(String), query.get('year')].filter(Boolean)),
-              ].map((value) => (
-                <option key={value}>{value}</option>
-              ))}
+              {[...new Set([...(taxonomy?.years || []).map(String), query.get('year')].filter(Boolean))].map(
+                (value) => (
+                  <option key={value}>{value}</option>
+                )
+              )}
             </select>
           </label>
         </div>
@@ -273,6 +273,10 @@ function BankQuestions({ query, taxonomy, setFilter, setPage, reset }) {
           </p>
           {!list.items.length && (
             <div className="card practice-empty">
+              <div className="actions">
+                <Link to="/study?tab=workshops">Explore workshops</Link>
+                <Link to="/mock?mode=SPRINT">Generate a timed set</Link>
+              </div>
               <BookOpen size={24} aria-hidden="true" />
               <p>
                 {list.page > lastPage

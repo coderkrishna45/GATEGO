@@ -1,5 +1,13 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, ChevronRight, LockKeyhole } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarDays,
+  ChevronRight,
+  LockKeyhole,
+  MessagesSquare,
+  NotebookPen,
+  Timer,
+} from 'lucide-react';
 import { formatPercent } from '../lib/format';
 import practice from '../assets/practice.svg';
 import labs from '../assets/labs.svg';
@@ -48,25 +56,31 @@ export default function Desk({ user, data }) {
         <h1>{user ? 'Welcome, ' + user.name.split(' ')[0] : 'GATE CS study desk'}</h1>
         <p>
           {user
-            ? `GATE CS · ${total - done} questions left · ${subjects.length} subjects`
-            : 'Practise questions, explore concepts and take timed mock tests.'}
+            ? 'GATE CS · Your study plan, revision and practice'
+            : 'Plan your week, test ideas in labs and explain your reasoning to an AI examiner.'}
         </p>
-        <Link
-          className="glass-action"
-          to={
-            running
-              ? '/test/' + running._id
-              : user
-                ? total > done
-                  ? '/practice?status=UNSOLVED'
-                  : '/practice'
-                : '/samples'
-          }
-        >
-          {running ? 'Resume test' : user ? 'Continue practice' : 'Try sample questions'}{' '}
+        <Link className="glass-action" to={running ? '/test/' + running._id : user ? '/study' : '/samples'}>
+          {running ? 'Resume test' : user ? 'Open study plan' : 'Try sample questions'}{' '}
           <ArrowRight size={16} />
         </Link>
       </section>
+      <div className="study-shortcuts">
+        <Link to={user ? '/study' : '/register'}>
+          <CalendarDays size={19} /> {user ? 'This week' : 'Build my study plan'}
+        </Link>
+        <Link to="/study?tab=coach">
+          <MessagesSquare size={19} />
+          AI examiner
+        </Link>
+        <Link to="/study?tab=notes">
+          <NotebookPen size={19} />
+          Notebook
+        </Link>
+        <Link to="/mock?mode=SPRINT">
+          <Timer size={19} />
+          Generated sprint
+        </Link>
+      </div>
       <nav aria-label="Study tools" className="apps">
         {apps.map(([icon, title, path, caption, color], i) => {
           const locked = !user && i > 1;
@@ -83,11 +97,7 @@ export default function Desk({ user, data }) {
                 <small className={locked ? 'locked-caption' : undefined}>{captions?.[i] || caption}</small>
                 {locked && <small className="sign-in-caption">Sign in to open</small>}
               </div>
-              {locked ? (
-                <LockKeyhole size={15} aria-label="Sign in required" />
-              ) : (
-                <ChevronRight size={17} />
-              )}
+              {locked ? <LockKeyhole size={15} aria-label="Sign in required" /> : <ChevronRight size={17} />}
             </Link>
           );
         })}

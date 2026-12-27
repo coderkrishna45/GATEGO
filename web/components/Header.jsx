@@ -8,6 +8,7 @@ import { api } from '../lib/api';
 
 const pages = [
   ['Today', '/'],
+  ['Study', '/study'],
   ['Practice', '/practice'],
   ['Labs', '/lab'],
   ['Mocks', '/mock'],
@@ -32,7 +33,17 @@ function QuickSearch({ close, user }) {
   }, [user]);
   const entries = [
     ...(user
-      ? [...pages, ['Saved questions', '/practice?status=SAVED'], ['Profile & history', '/profile']]
+      ? [
+          ...pages,
+          ['Syllabus & references', '/study?tab=syllabus'],
+          ['AI examiner', '/study?tab=coach'],
+          ['Workshops', '/study?tab=workshops'],
+          ['Notebook', '/study?tab=notes'],
+          ['Mistakes', '/study?tab=mistakes'],
+          ['Generated sprint', '/mock?mode=SPRINT'],
+          ['Saved questions', '/practice?status=SAVED'],
+          ['Profile & history', '/profile'],
+        ]
       : [
           ['Study desk', '/'],
           ['Sample questions', '/samples'],

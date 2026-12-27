@@ -91,7 +91,16 @@ export default function GenerateForm() {
       ),
     [rows, singleSubject, chapter]
   );
-  const [kind, setKind] = useState('CUSTOM');
+  const [kind, setKind] = useState(query.get('mode') === 'SPRINT' ? 'SPRINT' : 'CUSTOM');
+  const [size, setSize] = useState(10);
+  const [scope, setScope] = useState(query.get('mode') === 'SPRINT' ? query.get('subject') || '' : '');
+  const [areas, setAreas] = useState([]);
+  useEffect(() => {
+    if (kind === 'SPRINT')
+      api('/api/v1/study/subjects')
+        .then((r) => setAreas(r.data))
+        .catch((e) => setError(e.message));
+  }, [kind]);
   const [papers, setPapers] = useState([]);
   const [paperId, setPaperId] = useState('');
   const [advanced, setAdvanced] = useState({ mode: query.get('mode') === 'WEAK' ? 'WEAK' : 'FRESH' });
@@ -103,18 +112,21 @@ export default function GenerateForm() {
       .catch((e) => setError(e.message));
   }, []);
   const payload = JSON.stringify(
-    kind === 'CUSTOM'
-      ? {
-          ...advanced,
-          subjects: selectedSubjects,
-          chapter: chapter || undefined,
-          topic: topic || undefined,
-          count: Number(count),
-          durationMinutes: Number(durationChoice === 'custom' ? customDuration : durationChoice),
-        }
-      : { mode: kind, paperId }
+    kind === 'SPRINT'
+      ? { mode: kind, count: size, durationMinutes: 2 * size, subject: scope || undefined }
+      : kind === 'CUSTOM'
+        ? {
+            ...advanced,
+            subjects: selectedSubjects,
+            chapter: chapter || undefined,
+            topic: topic || undefined,
+            count: Number(count),
+            durationMinutes: Number(durationChoice === 'custom' ? customDuration : durationChoice),
+          }
+        : { mode: kind, paperId }
   );
-  const ready = kind === 'CUSTOM' ? !!selectedSubjects.length : kind === 'FULL' || !!paperId;
+  const ready =
+    kind === 'CUSTOM' ? !!selectedSubjects.length : kind === 'SPRINT' || kind === 'FULL' || !!paperId;
   const current = preview?.payload === payload ? preview.data : null;
   useEffect(() => {
     setError('');
@@ -194,12 +206,57 @@ export default function GenerateForm() {
             ['CUSTOM', 'Custom set'],
             ['PAPER', 'Past paper'],
             ['FULL', 'Full mock'],
+            ['SPRINT', 'Generated sprint'],
           ].map(([k, label]) => (
             <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)}>
               {label}
             </button>
           ))}
         </div>
+        {kind === 'SPRINT' && (
+          <section className="stack">
+            <h2>Generated sprint</h2>
+            <p>
+              Practise workshop concepts under time pressure. Each numerical problem is worth one mark. The
+              server calculates the key and worked solution from the parameters.
+            </p>
+            <label className="field">
+              Workshop subject
+              <select value={scope} onChange={(e) => setScope(e.target.value)}>
+                <option value="">Mix all subjects</option>
+                {areas.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Sprint length
+              <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
+                {[5, 10, 15, 25].map((n) => (
+                  <option key={n} value={n}>
+                    {n} problems · {2 * n} min
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="actions">
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  setPreview(null);
+                  setRefresh((n) => n + 1);
+                }}
+              >
+                Generate another mix
+              </button>
+              <Link to="/study?tab=workshops">Learn the concepts</Link>
+            </div>
+            <p className="meta">
+              Original practice templates can repeat. Sprint scores count towards test history.
+            </p>
+          </section>
+        )}
         {kind === 'PAPER' && (
           <section>
             <h2>Replay a verified session</h2>
@@ -257,8 +314,8 @@ export default function GenerateForm() {
               ))}
             </div>
             <span className="meta">
-              {selectedSubjects.length} of {subjects.length} selected. Choose one subject to filter by
-              chapter or topic.
+              {selectedSubjects.length} of {subjects.length} selected. Choose one subject to filter by chapter
+              or topic.
             </span>
           </section>
 

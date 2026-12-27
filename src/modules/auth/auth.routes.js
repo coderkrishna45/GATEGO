@@ -131,6 +131,8 @@ router.post('/clear', protect, async (req, res) => {
     throw fail(400, 'Check your current password');
   const { Outcome, Report, Bookmark } = require('../learning/models');
   for (const Model of [
+    require('../study/models').Plan,
+    require('../study/models').Item,
     Outcome,
     Report,
     Bookmark,

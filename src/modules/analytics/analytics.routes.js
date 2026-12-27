@@ -20,7 +20,13 @@ async function activityByDay(userId, zone) {
   }
   const since = new Date(Date.now() - 29 * 86400000);
   const day = (date) => ({ $dateToString: { date, format: '%Y-%m-%d', timezone } });
-  const [practice, tests] = await Promise.all([
+  const [study, practice, tests] = await Promise.all([
+    require('../study/models').Item.aggregate([
+      { $match: { userId, checks: { $gte: since } } },
+      { $unwind: '$checks' },
+      { $match: { checks: { $gte: since } } },
+      { $group: { _id: day('$checks'), reviews: { $sum: 1 } } },
+    ]),
     Outcome.aggregate([
       { $match: { userId, at: { $gte: since }, kind: { $in: ['PRACTICE', 'FCFS'] }, step: null } },
       {
@@ -43,7 +49,7 @@ async function activityByDay(userId, zone) {
     ]),
   ]);
   const days = {};
-  for (const { _id, ...counts } of [...practice, ...tests]) {
+  for (const { _id, ...counts } of [...study, ...practice, ...tests]) {
     days[_id] = { ...days[_id], ...counts };
   }
   return days;
@@ -124,7 +130,15 @@ router.get('/summary', async (req, res) => {
       .sort((a, b) => a.accuracy - b.accuracy || b.attempts - a.attempts)[0] || null;
   res.json({
     success: true,
-    data: { overall, lab, running, activity, subjects: [...subjects.values()].map(summarize), topics, weakest },
+    data: {
+      overall,
+      lab,
+      running,
+      activity,
+      subjects: [...subjects.values()].map(summarize),
+      topics,
+      weakest,
+    },
   });
 });
 

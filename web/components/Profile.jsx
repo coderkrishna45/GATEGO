@@ -6,6 +6,7 @@ import { useAuth } from './Auth';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const modeLabels = {
+  SPRINT: 'Generated sprint',
   FULL: 'Full mock',
   PAPER: 'Past paper',
   SKIPPED_RETRY: 'Skipped retry',
@@ -27,7 +28,7 @@ export default function Profile() {
       !confirm(
         action === 'delete'
           ? 'Permanently remove your account and all learning history?'
-          : 'Permanently clear all practice, saved questions and test history?'
+          : 'Permanently clear your study plan, notes, cards, practice, saved questions and tests?'
       )
     )
       return;
@@ -126,9 +127,7 @@ export default function Profile() {
             {weakTopics.map(({ subject, chapter, topic, accuracy, skillId }) => (
               <li key={JSON.stringify([subject, chapter, topic])}>
                 <Link
-                  to={
-                    '/practice?' + new URLSearchParams(skillId ? { skillId } : { subject, chapter, topic })
-                  }
+                  to={'/practice?' + new URLSearchParams(skillId ? { skillId } : { subject, chapter, topic })}
                 >
                   {topic}
                 </Link>
@@ -213,8 +212,8 @@ export default function Profile() {
       <details className="card">
         <summary>Account, recovery and data</summary>
         <p>
-          We retain attempts, answers, time and optional lab confidence to recommend practice until you
-          clear them. A recovery code lets you reset your password without email.
+          We retain your study plan, notes, cards, reviews, attempts, answers, time and optional lab
+          confidence until you clear them. A recovery code lets you reset your password without email.
         </p>
         <form className="stack" onSubmit={settings}>
           <label className="field">

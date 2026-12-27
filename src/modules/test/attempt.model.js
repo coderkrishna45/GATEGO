@@ -47,7 +47,7 @@ const AnswerSchema = new mongoose.Schema({
 
 const AttemptSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  mode: { type: String, enum: ['FRESH', 'WEAK', 'INCORRECT_RETRY', 'CUSTOM', 'PAPER', 'FULL', 'SKIPPED_RETRY'], default: 'FRESH' },
+  mode: { type: String, enum: ['FRESH', 'WEAK', 'INCORRECT_RETRY', 'CUSTOM', 'SPRINT', 'PAPER', 'FULL', 'SKIPPED_RETRY'], default: 'FRESH' },
   filters: {
     subject: { type: String, default: '' },
     subjects: { type: [String], default: [] },

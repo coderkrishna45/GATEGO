@@ -28,6 +28,7 @@
     "admin:promote": "node src/modules/auth/promote-admin.js",
     "bank:migrate": "node src/seed/migrate-question-bank.js",
     "test:browser": "playwright test",
+    "demo:ai": "node tests/server.js --demo --ai",
     "demo": "node tests/server.js --demo",
     "benchmark": "node scripts/benchmark.js",
     "pilot": "node scripts/pilot.js",

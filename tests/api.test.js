@@ -47,6 +47,19 @@ test('integration with disposable MongoDB', { skip: !process.env.TEST_MONGO_URI 
   await User.updateOne({ _id: admin.user.id }, { $set: { role: 'ADMIN' } });
   const a = admin.token,
     u = learner.token;
+  await t.test('a learner can study and complete a timed sprint with an empty bank', async () => {
+    assert.equal(await Question.countDocuments(), 0);
+    const { calendar } = await call('study', u);
+    assert.equal(calendar.days[0].tasks.length, 3);
+    const args = { mode: 'SPRINT', count: 5, durationMinutes: 10 };
+    const { seed, fingerprint } = await call('tests/preview', u, args);
+    const start = await call('tests', u, { ...args, seed, fingerprint }, 'POST', 201);
+    const result = await call('tests/' + start.id + '/submit', u, { revision: 0 });
+    assert.equal(result.counts.unattempted, 5);
+    assert.equal((await call('study', u)).issues.length, 5);
+    assert.equal(await Question.countDocuments(), 0);
+    await call('auth/clear', u, { password: 'integration-test' });
+  });
   await Question.insertMany(samples);
   await t.test('preview and start share filters, and changes force a new preview', async () => {
     const params = { subjects: ['Algorithms', 'DBMS', 'Operating Systems'], questionTypes: ['MSQ'] };
@@ -226,7 +239,12 @@ test('integration with disposable MongoDB', { skip: !process.env.TEST_MONGO_URI 
       { at: new Date(Date.now() - 8 * 86400000) }
     );
     const days = (await call('analytics/summary?timeZone=UTC', token)).activity;
-    assert.deepEqual(Object.values(days).map((d) => d.practice).sort(), [1, 2]);
+    assert.deepEqual(
+      Object.values(days)
+        .map((d) => d.practice)
+        .sort(),
+      [1, 2]
+    );
     const weak = (await summary()).weakest;
     assert.equal(weak.skillId, 'algo.recurrence');
     assert.equal(weak.review.id, qs[0].id);
@@ -292,6 +310,93 @@ test('integration with disposable MongoDB', { skip: !process.env.TEST_MONGO_URI 
       await call('tests/preview', u, paper, 'POST', 422);
     }
   );
+  await t.test('learner study plan, cases, notebook, timed generation and later repair', async () => {
+    const { token, user } = await register('scholar');
+    const view = () => call('study', token);
+    const desk = await view();
+    assert.equal(desk.units.length, 33);
+    assert.equal(desk.items.length, 0);
+    await call('study/plan', token, { ...desk.plan, minutes: 20, focus: 'DBMS' }, 'PUT');
+    assert.equal((await view()).calendar.days[0].tasks[0].subject, 'DBMS');
+    const path = 'study/case/graphs';
+    const pair = await call(path, token);
+    assert.doesNotMatch(JSON.stringify(pair), /solution|answer/);
+    const attempt = { ...pair, event: randomUUID(), answers: [-1, -1], confidence: 'Sure' };
+    const result = await call(path, token, attempt);
+    assert.equal(result.correct, false);
+    assert.deepEqual(await call(path, token, attempt), result);
+    await call(path, token, { ...attempt, event: randomUUID() }, 'POST', 409);
+    const next = await call(path, token);
+    assert.notDeepEqual(next.questions, pair.questions);
+    assert.equal(next.revision, 1);
+    const topic = 'study/topics/topic-dp';
+    const update = {
+      action: 'queue',
+      notes: 'Choose subproblems carefully.',
+      reference: 'https://gate.nptel.ac.in/',
+      revision: 0,
+      event: randomUUID(),
+    };
+    await call(topic, token, { ...update, reference: 'javascript:alert(1)' }, 'PUT', 400);
+    await call(topic, token, update, 'PUT');
+    assert.equal((await view()).calendar.days[0].tasks[0].key, 'topic-dp');
+    assert.ok(!(await call('study', u)).items.some((i) => i.topic === 'topic-dp'));
+    await call(topic, token, { ...update, revision: 1, event: randomUUID(), action: 'good' }, 'PUT');
+    assert.equal(Object.values((await call('analytics/summary?timeZone=UTC', token)).activity)[0].reviews, 2);
+    const note = { front: 'What is a leaf?', back: 'A node with no children.', category: 'Concept' };
+    const { key } = await call('study/cards', token, note, 'POST', 201);
+    const card = 'study/cards/' + key;
+    await call(card, u, null, 'DELETE', 404);
+    const edit = { rating: 'good', revision: 0, event: randomUUID() };
+    const review = await call(card + '/review', token, edit);
+    assert.ok(review.due > desk.calendar.today);
+    assert.deepEqual(await call(card + '/review', token, edit), review);
+    await call(card, token, { ...note, revision: 0 }, 'PUT', 409);
+    await call(card, token, { ...note, revision: 1, back: 'Zero children' }, 'PUT');
+    assert.equal((await view()).items.find((i) => i.key === key).count, 0);
+    await call(card, token, null, 'DELETE');
+    const local = await call('study/tutor', token, { mode: 'cards', text: note.back });
+    assert.equal(local.cards[0].quote, note.back);
+    const args = { mode: 'SPRINT', subject: 'COA', count: 5, durationMinutes: 10 };
+    const before = await Question.countDocuments();
+    const preview = await call('tests/preview', token, args);
+    const test = await call(
+      'tests',
+      token,
+      { ...args, seed: preview.seed, fingerprint: preview.fingerprint },
+      'POST',
+      201
+    );
+    assert.equal(test.questions.length, 5);
+    assert.equal(before, await Question.countDocuments());
+    assert.doesNotMatch(JSON.stringify(test), /correct_ans|explanation|workshop":/);
+    const url = 'tests/' + test.id;
+    await call(url + '/submit', token, { revision: 0 });
+    const submitted = await call(url, token);
+    assert.ok(submitted.questions.every((q) => q.generatedCase && q.workshop && q.explanation));
+    const inbox = await view();
+    assert.equal(inbox.issues.length, 5);
+    const retry = await call(
+      'tests',
+      token,
+      { mode: 'SKIPPED_RETRY', sourceAttemptId: test.id, count: 5 },
+      'POST',
+      201
+    );
+    const answers = submitted.questions.map((q) => ({ questionId: q.id, selected: q.correct_ans }));
+    const ack = await call(
+      'tests/' + retry.id,
+      token,
+      { answers, revision: 0, position: 0, editId: 'retry' },
+      'PATCH'
+    );
+    await call('tests/' + retry.id + '/submit', token, { revision: ack.revision });
+    assert.equal((await view()).issues.length, 0);
+    await call('auth/clear', token, { password: 'integration-test' });
+    assert.equal((await view()).items.length, 0);
+    assert.equal((await view()).plan.focus, '');
+    assert.equal(await Attempt.countDocuments({ userId: user.id }), 0);
+  });
   await t.test('single-use recovery and invalidation', async () => {
     const { code } = await call('auth/recovery-code', u, { password: 'integration-test' });
     const body = { email: 'learner@example.org', password: 'replacement', code };

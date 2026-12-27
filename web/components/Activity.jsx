@@ -10,15 +10,16 @@ export function dayStats(activity, date = new Date()) {
   const key = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((n) => String(n).padStart(2, '0'))
     .join('-');
-  const { practice = 0, testAnswers = 0, predictions = 0, mocks = 0 } = activity?.[key] || {};
+  const { reviews = 0, practice = 0, testAnswers = 0, predictions = 0, mocks = 0 } = activity?.[key] || {};
   return {
     key,
     practice,
     testAnswers,
     predictions,
+    reviews,
     mocks,
     label: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-    total: practice + testAnswers + predictions,
+    total: practice + testAnswers + predictions + reviews,
   };
 }
 
@@ -69,7 +70,7 @@ export default function Activity({ activity }) {
               <button
                 key={d.key}
                 aria-pressed={d.key === day.key}
-                aria-label={d.label + ' · ' + d.total + ' answers and predictions'}
+                aria-label={d.label + ' · ' + d.total + ' answers, predictions and reviews'}
                 onClick={() => setOffset(i)}
               >
                 <b>{d.total || ''}</b>
@@ -78,7 +79,7 @@ export default function Activity({ activity }) {
                   style={{ height: Math.max(4, (86 * d.total) / peak) + 'px' }}
                 >
                   {d.total > 0 &&
-                    [d.practice, d.testAnswers, d.predictions].map((n, j) => (
+                    [d.practice, d.testAnswers, d.predictions, d.reviews].map((n, j) => (
                       <i key={j} style={{ flex: n }} />
                     ))}
                 </span>
@@ -101,6 +102,11 @@ export default function Activity({ activity }) {
             <span>
               {day.predictions} scheduling {day.predictions === 1 ? 'prediction' : 'predictions'}
             </span>
+            {day.reviews > 0 && (
+              <span>
+                {day.reviews} study {day.reviews === 1 ? 'review' : 'reviews'}
+              </span>
+            )}
           </div>
         </>
       )}

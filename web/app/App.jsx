@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import Labs from '../components/Labs';
 import Today from '../components/Today';
 import HomePage from './Practice';
+const Study = lazy(() => import('../components/Study'));
 const Samples = lazy(() => import('../components/DirectQuestion').then((m) => ({ default: m.Samples })));
 const TestRunner = lazy(() => import('../components/TestRunner'));
 const Result = lazy(() => import('../components/Result'));
@@ -111,6 +112,14 @@ export default function App() {
           <Route path="/register" element={<AuthPage register />} />
           <Route path="/recover" element={<AuthPage recover />} />
           <Route path="/samples/:questionId?" element={<Samples />} />
+          <Route
+            path="/study"
+            element={
+              <RequireAuth>
+                <Study />
+              </RequireAuth>
+            }
+          />
           <Route path="/lab" element={<Labs />} />
           <Route
             path="/"

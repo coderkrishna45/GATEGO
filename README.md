@@ -1,6 +1,8 @@
 # GATEGO
 
-GATEGO helps GATE CS learners test the reasoning behind their answers. Start with the public CPU scheduling diagnostic. Two different methods give the same answer until the lab changes a single arrival time. Predict again, inspect the trace, correct a step and check recall on a fresh case a week later.
+GATEGO connects GATE CS study planning, concept workshops, an optional AI examiner, personal notes, spaced recall and timed practice. [Open the study desk walkthrough and evaluation notes](docs/study.md).
+
+Start with the public CPU scheduling diagnostic. Two different methods give the same answer until the lab changes a single arrival time. Predict again, inspect the trace, correct a step and check recall on a fresh case a week later.
 
 [Demonstration and evaluation guide](docs/defence.md) · [Original audit](docs/audit/README.md) · [Recorded development checks](docs/verification.json)
 
@@ -16,6 +18,8 @@ npm run demo
 ```
 
 Open [localhost on port 29814](http://127.0.0.1:29814). Start as a guest or create a throwaway learner. The terminal prints a temporary reviewer password. The demo uses a fresh database with 32 samples and a simulated pending import. It skips the import worker and does not read the production .env file. Stop with Ctrl-C to drop this demo database. Restart to reset. The [standalone scheduling prototype](docs/audit/scheduling-lab.html) also runs directly in a browser.
+
+Sign in and choose **Open study plan**. The local demo includes the syllabus tracker, workshops, generated sprints, notebook and local source search. For live examiner feedback, use `npm run demo:ai` with a server-side `GROQ_API_KEY`. This opt-in demo reads only that key from the environment or the root .env file. It still uses the disposable local database. Normal `npm run dev` and `npm start` use the configured server key.
 
 ## How a paper gets into the bank
 
@@ -44,6 +48,8 @@ In a second terminal, run `npm run web` and open the URL Vite prints. The dev pr
 - **Test preview** shows the subject mix and time per question. Select a question in the results chart to open its review.
 - **Today** prioritises active attempts, delayed checks and unseen examples. **Labs** includes FCFS, conflict serializability, FIFO versus LRU, recursion trees and store-and-forward networks. Only FCFS tracks learning history.
 - **Practice** supports text search, removable filters, hints, saved exercises, issue reporting and figure zoom. Guests have three isolated examples at `/samples`.
+- **Study** provides a seven-day plan, 63 syllabus prompts, 33 workshops, recent mistake review, a personal notebook and a source-grounded examiner.
+- **Generated sprint** creates a timed numerical set independently of the bank. It works even before any questions are published.
 - **Mocks** offers custom sets, original-order paper replay and a 65-question, 100-mark simulation. A complete reviewed bank is required for the latter two modes. The demo seed deliberately falls short. Submitted results include an interactive event timeline, mark changes and separate retries for mistakes and skips.
 - **Progress** separates answered accuracy from coverage, independent attempts, corrections and delayed recall. **Profile** includes history, a one-time recovery code, progress reset and account deletion. Generate the code before losing your password.
 - **Admin** supports imports, review, correction history, skill mapping and student reports. Register locally and run `npm run admin:promote -- you@example.com`. Use `npm run seed` on a development bank to upsert samples. Re-seeding updates the options and answer keys of existing samples. Do not run it against official content.
@@ -54,7 +60,7 @@ Keep official PDFs outside git. `questionAndAns/` is ignored. The seed command l
 
 ## Groq usage
 
-Set `GROQ_API_KEY` in the server environment. Keep the organization on Groq's Free plan. The app uses standard chat completions without a paid fallback. Practice, scoring and mock tests make no AI requests.
+Set `GROQ_API_KEY` in the server environment. Keep the organization on Groq's Free plan. The app uses standard chat completions without a paid fallback. The learner examiner contacts Groq when a signed-in learner selects **Ask AI examiner**. The examiner sends the submitted material and matched excerpts. Practice scoring, workshop keys, review scheduling and mock tests work locally.
 
 | Task | Groq model | Typical request pattern |
 | --- | --- | --- |
@@ -75,7 +81,7 @@ On Render, connect the repository to a Docker web service and use `/ready` for i
 | `JWT_SECRET` | Random secret of at least 32 characters |
 | `FIGURE_STORAGE` | Set to `cloudinary` on the hosted service. Local development uses `local`. |
 | `CLOUDINARY_URL` | Cloudinary API environment variable for figure uploads |
-| `GROQ_API_KEY` | Server-side key for PDF import and classification |
+| `GROQ_API_KEY` | Server-side key for the learner examiner, PDF import and classification |
 
 To copy a local question bank, keep the source in `MONGO_URI` in your ignored local `.env` and set `TARGET_MONGO_URI` and `CLOUDINARY_URL`. Run `npm run bank:migrate` to check the source and `npm run bank:migrate -- --apply` to copy the bank and upload its figures. Register an account on the deployment and run `npm run admin:promote -- you@example.com --target` to assign the admin role there.
 

@@ -1,4 +1,4 @@
-// Self-contained local demo and browser fixture. Never load deployment configuration.
+// Self-contained local demo and browser fixture. Only --demo --ai may opt in to Groq.
 const { randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
@@ -12,7 +12,12 @@ Object.assign(process.env, {
   NODE_ENV: 'production',
   FIGURE_STORAGE: 'local',
   JWT_SECRET: randomUUID(),
-  GROQ_API_KEY: '',
+  GROQ_API_KEY:
+    demo && process.argv.includes('--ai')
+      ? process.env.GROQ_API_KEY ||
+        (fs.existsSync('.env') && require('dotenv').parse(fs.readFileSync('.env')).GROQ_API_KEY) ||
+        ''
+      : '',
 });
 const dbName = 'gatego_rehearsal_' + randomUUID().replaceAll('-', '');
 const password = demo ? randomUUID() : 'local-browser-test';

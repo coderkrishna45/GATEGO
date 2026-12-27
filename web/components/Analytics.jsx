@@ -44,6 +44,10 @@ export default function Analytics() {
       <PageHeading index={3} subtitle="Practice and mock tests · All time">
         Your progress
       </PageHeading>
+      <div className="actions">
+        <Link to="/study">Delayed recall & weekly plan</Link>
+        <Link to="/study?tab=mistakes">Review mistakes</Link>
+      </div>
       <div className="metrics">
         <div className="stat">
           Completed tests<b>{overall.completed}</b>
@@ -84,8 +88,8 @@ export default function Analytics() {
         <h2>Scheduling lab</h2>
         <p>
           {summary.lab.firstRight} of {summary.lab.independent} unseen first tries correct ·{' '}
-          {summary.lab.corrections} assisted {summary.lab.corrections === 1 ? 'correction' : 'corrections'}{' '}
-          · {summary.lab.retained} of {summary.lab.delayed} delayed checks correct
+          {summary.lab.corrections} assisted {summary.lab.corrections === 1 ? 'correction' : 'corrections'} ·{' '}
+          {summary.lab.retained} of {summary.lab.delayed} delayed checks correct
         </p>
         <Link to="/lab">
           {summary.lab.due

@@ -6,6 +6,7 @@ import 'katex/dist/katex.min.css';
 import './app/globals.css';
 import './app/workspace.css';
 import './app/desk.css';
+import './app/study.css';
 
 const theme = localStorage.getItem('gatego-theme');
 document.documentElement.dataset.theme = ['dark', 'warm'].includes(theme) ? theme : 'light';

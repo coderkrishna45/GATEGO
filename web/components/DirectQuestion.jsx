@@ -1,3 +1,4 @@
+import StudyLinks, { answerIssue } from './StudyLinks';
 import { PageHeading } from './Desk';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -26,10 +27,7 @@ export function Samples() {
   if (questionId) return <DirectQuestion guest key={questionId} id={questionId} />;
   return (
     <main className="wrap stack samples">
-      <PageHeading
-        index={0}
-        subtitle="Three worked examples. Your answers here stay out of account history."
-      >
+      <PageHeading index={0} subtitle="Three worked examples. Your answers here stay out of account history.">
         Sample questions
       </PageHeading>
       {error && <p role="alert">{error}</p>}
@@ -85,8 +83,8 @@ export default function DirectQuestion({ id, query, guest = false }) {
         if (!active) return;
         setQuestion(data);
         if (!guest)
-          api(endpoint + id + '/open', { method: 'POST', body: { eventId: crypto.randomUUID() } }).catch(
-            () => setError('Visit could not be saved. You can still answer.')
+          api(endpoint + id + '/open', { method: 'POST', body: { eventId: crypto.randomUUID() } }).catch(() =>
+            setError('Visit could not be saved. You can still answer.')
           );
         started.current = performance.now();
       })
@@ -299,6 +297,16 @@ export default function DirectQuestion({ id, query, guest = false }) {
                 {keyLabel(question)} <strong>{answerText(result.correct_answer)}</strong>
               </p>
               <MathText text={result.explanation} />
+              {!guest && !question.awardAll && (
+                <StudyLinks
+                  issue={answerIssue(
+                    question,
+                    answerText(answer),
+                    answerText(result.correct_answer),
+                    result.explanation
+                  )}
+                />
+              )}
               {result.commonError && <p>Common mistake · {result.commonError}</p>}
               {labFor(question) && (
                 <Link className="btn" to={labFor(question)}>

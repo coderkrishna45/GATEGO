@@ -1,5 +1,6 @@
+import StudyLinks, { answerIssue } from './StudyLinks';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { PageHeading } from './Desk';
 import { api } from '../lib/api';
 import { useAuth } from './Auth';
@@ -28,9 +29,7 @@ function Replay({ test }) {
   if (!events.length) return <p>No saved events for this attempt.</p>;
   const event = events[index];
   const question = test.questions.find((q) => q.order === event.order);
-  const changes = events
-    .slice(0, index + 1)
-    .filter((e) => e.order === event.order && e.action === 'Answer');
+  const changes = events.slice(0, index + 1).filter((e) => e.order === event.order && e.action === 'Answer');
   return (
     <div className="stack">
       <label className="field">
@@ -47,11 +46,7 @@ function Replay({ test }) {
         <button className="btn" disabled={!index} onClick={() => setIndex((i) => i - 1)}>
           Previous event
         </button>
-        <button
-          className="btn"
-          disabled={index === events.length - 1}
-          onClick={() => setIndex((i) => i + 1)}
-        >
+        <button className="btn" disabled={index === events.length - 1} onClick={() => setIndex((i) => i + 1)}>
           Next event
         </button>
       </div>
@@ -152,6 +147,16 @@ export default function Result() {
       .catch((error) => setError(error.message));
   }, [id]);
 
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!test || !hash.startsWith('#question-')) return;
+    const row = document.getElementById(hash.slice(1));
+    if (row) {
+      row.open = true;
+      row.scrollIntoView({ block: 'center' });
+    }
+  }, [test, hash]);
+
   async function retry(skipped) {
     setBusy(true);
     setError('');
@@ -187,8 +192,7 @@ export default function Result() {
       <PageHeading index={3}>Test result</PageHeading>
       {sessionStorage.getItem('expired:' + id) && (
         <p className="banner">
-          Some edits were unconfirmed. Only answers accepted by the server before submission or expiry
-          count.
+          Some edits were unconfirmed. Only answers accepted by the server before submission or expiry count.
         </p>
       )}
       <p>
@@ -222,6 +226,14 @@ export default function Result() {
             <b>{value}</b>
           </div>
         ))}
+      </div>
+      <div className="actions">
+        <Link className="btn" to="/study?tab=mistakes">
+          Review mistakes
+        </Link>
+        <Link className="btn" to="/mock?mode=SPRINT">
+          Generate a new sprint
+        </Link>
       </div>
       <QuestionTimes questions={test.questions} showAll={() => setFilter('All')} />
       <div className="actions">
@@ -302,7 +314,7 @@ export default function Result() {
               </div>
               <MathText className="question-text" text={question.content.text} />
               <FigureImages content={question.content} alt={question.figureAlt} />
-              {(question.updatedSinceAttempt || question.unavailable) && (
+              {!question.generatedCase && (question.updatedSinceAttempt || question.unavailable) && (
                 <p className="banner">
                   This question has {question.unavailable ? 'left the bank' : 'changed since this attempt'}.
                   This result and timed retries keep the original version.
@@ -329,20 +341,34 @@ export default function Result() {
                 <p>Marks awarded to everyone. Excluded from learning evidence.</p>
               ) : (
                 <div className="actions">
+                  <StudyLinks
+                    issue={answerIssue(
+                      question,
+                      answerLabel(question.selected),
+                      answerLabel(question.correct_ans),
+                      question.explanation
+                    )}
+                  />
                   {!question.unavailable && (
                     <Link className="btn" to={'/practice/' + question.id}>
                       {question.updatedSinceAttempt ? 'See updated version' : 'Practise again'}
                     </Link>
                   )}
-                  <Link
-                    className="btn"
-                    to={
-                      '/practice?' +
-                      new URLSearchParams({ subject: question.taxonomy.subject, status: 'UNSOLVED' })
-                    }
-                  >
-                    New exercise in this subject
-                  </Link>
+                  {question.generatedCase ? (
+                    <Link className="btn" to="/mock?mode=SPRINT">
+                      New sprint
+                    </Link>
+                  ) : (
+                    <Link
+                      className="btn"
+                      to={
+                        '/practice?' +
+                        new URLSearchParams({ subject: question.taxonomy.subject, status: 'UNSOLVED' })
+                      }
+                    >
+                      New exercise in this subject
+                    </Link>
+                  )}
                   {labFor(question) && <Link to={labFor(question)}>Open related lab</Link>}
                 </div>
               )}

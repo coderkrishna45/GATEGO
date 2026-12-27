@@ -65,6 +65,11 @@ export default function Today() {
       {running && <Resume test={running} />}
       <div className="card daily-strip">
         <strong>Today</strong>
+        {today.reviews > 0 && (
+          <Link to="/study">
+            {today.reviews} study {today.reviews === 1 ? 'review' : 'reviews'}
+          </Link>
+        )}
         <span>{today.practice + today.testAnswers} answered</span>
         <span>
           {today.predictions} lab {today.predictions === 1 ? 'prediction' : 'predictions'}
@@ -137,9 +142,14 @@ export default function Today() {
               ))}
               {!queue.length && (
                 <p>
-                  {review
-                    ? 'No reviews due today.'
-                    : 'No unseen questions here. Choose another subject or revisit a question.'}
+                  {review ? (
+                    'No reviews due today.'
+                  ) : (
+                    <>
+                      You’ve covered this selection. <Link to="/study?tab=workshops">Try a paired case</Link>{' '}
+                      or <Link to="/mock?mode=SPRINT">generate a timed set</Link>.
+                    </>
+                  )}
                 </p>
               )}
             </div>
@@ -189,9 +199,7 @@ export default function Today() {
                 {lab.retained} / {lab.delayed}
               </b>
             </div>
-            {lab.due && (
-              <p className="meta">Next recall check · {new Date(lab.due).toLocaleDateString()}</p>
-            )}
+            {lab.due && <p className="meta">Next recall check · {new Date(lab.due).toLocaleDateString()}</p>}
           </section>
         </div>
       </div>
