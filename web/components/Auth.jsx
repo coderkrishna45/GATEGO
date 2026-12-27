@@ -8,37 +8,59 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
+function clearTabData() {
+  for (const key of Object.keys(sessionStorage))
+    if (
+      key.startsWith('draft:') ||
+      key.startsWith('expired:') ||
+      key.startsWith('bank:') ||
+      key === 'guest-lab'
+    )
+      sessionStorage.removeItem(key);
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(sessionStorage.getItem(SESSION_KEY)));
-
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(SESSION_KEY)));
   const [offline, setOffline] = useState(false);
+
   function signOut() {
-    for (const key of Object.keys(sessionStorage))
-      if (
-        key.startsWith('draft:') ||
-        key.startsWith('expired:') ||
-        key.startsWith('bank:') ||
-        key === 'guest-lab'
-      )
-        sessionStorage.removeItem(key);
-    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
+    clearTabData();
     setUser(null);
   }
 
   useEffect(() => {
-    const expired = () => {
-      sessionStorage.removeItem(SESSION_KEY);
+    async function restore() {
+      const token = localStorage.getItem(SESSION_KEY);
       setUser(null);
-    };
-    window.addEventListener('gatego-session-expired', expired);
-    if (sessionStorage.getItem(SESSION_KEY)) {
-      api('/api/v1/auth/me')
-        .then(({ data }) => setUser(data))
-        .catch((e) => (e.status === 401 ? expired() : setOffline(true)))
-        .finally(() => setLoading(false));
+      setOffline(false);
+      setLoading(Boolean(token));
+      if (!token) return;
+
+      // Another tab may sign out or change accounts during the request.
+      const isCurrent = () => localStorage.getItem(SESSION_KEY) === token;
+      try {
+        const { data } = await api('/api/v1/auth/me');
+        if (isCurrent()) setUser(data);
+      } catch (error) {
+        if (isCurrent() && error.status !== 401) setOffline(true);
+      } finally {
+        if (isCurrent()) setLoading(false);
+      }
     }
-    return () => window.removeEventListener('gatego-session-expired', expired);
+    function syncSession(event) {
+      if (event.storageArea !== localStorage || (event.key !== SESSION_KEY && event.key !== null)) return;
+      if (!event.newValue) clearTabData();
+      restore();
+    }
+    window.addEventListener('gatego-session-expired', restore);
+    window.addEventListener('storage', syncSession);
+    restore();
+    return () => {
+      window.removeEventListener('gatego-session-expired', restore);
+      window.removeEventListener('storage', syncSession);
+    };
   }, []);
 
   async function signIn(body, register, recover) {
@@ -46,7 +68,7 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body,
     });
-    sessionStorage.setItem(SESSION_KEY, data.token);
+    localStorage.setItem(SESSION_KEY, data.token);
     setUser(data.user);
   }
 

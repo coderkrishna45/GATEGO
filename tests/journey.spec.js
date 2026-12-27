@@ -9,6 +9,27 @@ test.setTimeout(45000);
 async function screenshot(page, name) {
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + name + '.jpg' });
 }
+
+test('login survives closing the tab and sign-out applies across tabs', async ({ page, context }) => {
+  await page.goto('/profile');
+  await page.locator('[name=email]').fill('review@example.org');
+  await page.locator('[name=password]').fill('local-browser-test');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('review@example.org')).toBeVisible();
+  await page.close();
+
+  const reopened = await context.newPage();
+  await reopened.goto('/profile');
+  await expect(reopened.getByText('review@example.org')).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto('/profile');
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect(reopened).toHaveURL('/login');
+  await reopened.goto('/profile');
+  await expect(reopened).toHaveURL('/login');
+});
+
 test('guest lab, learner journey, real answer persistence and mobile practice', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => {

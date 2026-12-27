@@ -7,7 +7,7 @@ export function figureUrl(url) {
 
 export async function api(path, { method = 'GET', body, keepalive = false } = {}) {
   let response;
-  const token = sessionStorage.getItem(SESSION_KEY);
+  const token = localStorage.getItem(SESSION_KEY);
   const multipart = body instanceof FormData;
   const headers = {};
   if (body && !multipart) headers['Content-Type'] = 'application/json';
@@ -32,8 +32,8 @@ export async function api(path, { method = 'GET', body, keepalive = false } = {}
   if (!response.ok || data?.success === false) {
     const error = new Error(data?.message || `Request failed (${response.status})`);
     error.status = response.status;
-    if (response.status === 401 && token && !path.endsWith('/login') && sessionStorage.getItem(SESSION_KEY) === token) {
-      sessionStorage.removeItem(SESSION_KEY);
+    if (response.status === 401 && token && !path.endsWith('/login') && localStorage.getItem(SESSION_KEY) === token) {
+      localStorage.removeItem(SESSION_KEY);
       window.dispatchEvent(new Event('gatego-session-expired'));
     }
     throw error;
