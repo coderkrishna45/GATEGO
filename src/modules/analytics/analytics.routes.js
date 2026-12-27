@@ -2,6 +2,7 @@ const { accuracy } = require('../test/scoring');
 const { finalizeExpired } = require('../test/test.controller');
 const { Outcome } = require('../learning/models');
 const { labSummary } = require('../learning/routes');
+const { fail } = require('../../utils/http');
 const express = require('express');
 const Attempt = require('../test/attempt.model');
 const UserQuestionProgress = require('../practice/user-question-progress.model');
@@ -9,10 +10,49 @@ const { getTopics, summarize } = require('./topic-progress');
 
 const router = express.Router();
 
+// Daily counts are optional so clients that only need totals avoid the extra queries.
+async function activityByDay(userId, zone) {
+  let timezone;
+  try {
+    timezone = new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone;
+  } catch {
+    throw fail(400, 'Unknown time zone');
+  }
+  const since = new Date(Date.now() - 29 * 86400000);
+  const day = (date) => ({ $dateToString: { date, format: '%Y-%m-%d', timezone } });
+  const [practice, tests] = await Promise.all([
+    Outcome.aggregate([
+      { $match: { userId, at: { $gte: since }, kind: { $in: ['PRACTICE', 'FCFS'] }, step: null } },
+      {
+        $group: {
+          _id: day('$at'),
+          practice: { $sum: { $cond: [{ $eq: ['$kind', 'PRACTICE'] }, 1, 0] } },
+          predictions: { $sum: { $cond: [{ $eq: ['$kind', 'FCFS'] }, 1, 0] } },
+        },
+      },
+    ]),
+    Attempt.aggregate([
+      { $match: { userId, status: 'SUBMITTED', submittedAt: { $gte: since } } },
+      {
+        $group: {
+          _id: day('$submittedAt'),
+          mocks: { $sum: 1 },
+          testAnswers: { $sum: { $add: ['$counts.correct', '$counts.wrong'] } },
+        },
+      },
+    ]),
+  ]);
+  const days = {};
+  for (const { _id, ...counts } of [...practice, ...tests]) {
+    days[_id] = { ...days[_id], ...counts };
+  }
+  return days;
+}
+
 router.get('/summary', async (req, res) => {
   const userId = req.user._id;
   await finalizeExpired(userId);
-  const [topics, tests, [direct], [recent], lab, running] = await Promise.all([
+  const [topics, tests, [direct], [recent], lab, running, activity] = await Promise.all([
     getTopics(req.user._id),
     Attempt.aggregate([
       { $match: { userId: req.user._id, status: 'SUBMITTED' } },
@@ -55,6 +95,7 @@ router.get('/summary', async (req, res) => {
       .select('startedAt durationSeconds mode position')
       .sort({ startedAt: -1 })
       .lean(),
+    req.query.timeZone ? activityByDay(userId, req.query.timeZone) : undefined,
   ]);
   const subjects = new Map();
   for (const topic of topics) {
@@ -83,7 +124,7 @@ router.get('/summary', async (req, res) => {
       .sort((a, b) => a.accuracy - b.accuracy || b.attempts - a.attempts)[0] || null;
   res.json({
     success: true,
-    data: { overall, lab, running, subjects: [...subjects.values()].map(summarize), topics, weakest },
+    data: { overall, lab, running, activity, subjects: [...subjects.values()].map(summarize), topics, weakest },
   });
 });
 

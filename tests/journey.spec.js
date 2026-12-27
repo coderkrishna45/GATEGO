@@ -1,6 +1,9 @@
 const { test, expect } = require('@playwright/test');
 
-test.use({ baseURL: 'http://127.0.0.1:29814', launchOptions: { executablePath: process.env.CHROMIUM_BIN } });
+test.use({
+  baseURL: 'http://127.0.0.1:29814',
+  launchOptions: { executablePath: process.env.CHROMIUM_BIN },
+});
 test.setTimeout(45000);
 
 async function screenshot(page, name) {
@@ -78,6 +81,8 @@ test('guest lab, learner journey, real answer persistence and mobile practice', 
   await expect(page.locator('h1')).toHaveText('Test result');
   await expect(page.getByText('Retry skipped')).toBeVisible();
   await screenshot(page, 'result');
+  await page.locator('.time-bars button').first().click();
+  await expect(page.locator('.review-list details').first()).toHaveAttribute('open', '');
   await page.getByText(/Attempt replay/).click();
   await btn('Next event').click();
   await expect(page.getByText(/marks from this edit/)).toBeVisible();
@@ -184,4 +189,54 @@ test('public samples and compact numerical exam on a phone', async ({ page }) =>
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360);
   await page.reload();
   await expect(nat).toHaveValue('-0.5');
+});
+
+test('study desk search, theme and interactive lab diagrams', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Arrival', exact: true }).click();
+  await expect(page.locator('.plot-row b')).toHaveText(['0 ms', '0 ms', '0 ms']);
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('heading', { name: 'GATE CS study desk' }).waitFor();
+  await page.keyboard.press('/');
+  await page.getByRole('searchbox').fill('recursion');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.diagram circle')).toHaveCount(7);
+  await page.getByRole('combobox', { name: 'Branches per call' }).selectOption('3');
+  await expect(page.locator('.diagram circle')).toHaveCount(13);
+  await page.getByRole('link', { name: 'Networks' }).click();
+  await page.getByLabel('Arrival at C in ms').fill('13');
+  await page.getByRole('button', { name: 'Check prediction' }).click();
+  await expect(page.locator('.packet-chart span')).toHaveCount(8);
+  await page.getByRole('link', { name: 'Transactions' }).click();
+  await page.getByRole('button', { name: 'Serializable' }).click();
+  await expect(page.locator('.precedence')).toContainText('→ X');
+  await page.getByRole('link', { name: 'Page replacement' }).click();
+  await page.getByRole('button', { name: 'Different victims' }).click();
+  await expect(page.locator('.insight')).toContainText('reference 5');
+});
+
+test('daily activity, subject coverage and mock presets', async ({ page }) => {
+  await page.goto('/register');
+  await page.locator('[name=name]').fill('Study user');
+  await page.locator('[name=email]').fill('study-' + Date.now() + '@example.org');
+  await page.locator('[name=password]').fill('study-test-only');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('link', { name: 'Open scheduling lab' }).click();
+  await page.getByPlaceholder('Your prediction').fill('6.67');
+  await page.getByRole('button', { name: 'Check prediction' }).click();
+  await expect(page.getByText(/Step 2 of 2/)).toBeVisible();
+  await page.getByRole('link', { name: 'Progress' }).click();
+  await expect(page.locator('.activity .bar-legend')).toContainText('1 scheduling prediction');
+  await page.getByRole('button', { name: '28 days' }).click();
+  await expect(page.locator('.activity-plot button')).toHaveCount(28);
+  await page.locator('.activity-plot button').nth(1).click();
+  await expect(page.locator('.activity .bar-legend')).toContainText('0 scheduling predictions');
+  await page.getByRole('button', { name: 'Accuracy' }).click();
+  await expect(page.locator('.subject-chart')).toContainText('including retries');
+  await page.getByRole('link', { name: 'Mocks' }).click();
+  await page.getByRole('button', { name: '10 questions · 30 min' }).click();
+  await expect(page.getByRole('button', { name: 'Start 10 questions' })).toBeEnabled();
+  await expect(page.locator('.pace')).toContainText('3 min per question');
 });

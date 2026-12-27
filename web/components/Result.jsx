@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { PageHeading } from './Desk';
 import { api } from '../lib/api';
 import { useAuth } from './Auth';
 import MathText from './MathText';
@@ -27,7 +28,9 @@ function Replay({ test }) {
   if (!events.length) return <p>No saved events for this attempt.</p>;
   const event = events[index];
   const question = test.questions.find((q) => q.order === event.order);
-  const changes = events.slice(0, index + 1).filter((e) => e.order === event.order && e.action === 'Answer');
+  const changes = events
+    .slice(0, index + 1)
+    .filter((e) => e.order === event.order && e.action === 'Answer');
   return (
     <div className="stack">
       <label className="field">
@@ -44,7 +47,11 @@ function Replay({ test }) {
         <button className="btn" disabled={!index} onClick={() => setIndex((i) => i - 1)}>
           Previous event
         </button>
-        <button className="btn" disabled={index === events.length - 1} onClick={() => setIndex((i) => i + 1)}>
+        <button
+          className="btn"
+          disabled={index === events.length - 1}
+          onClick={() => setIndex((i) => i + 1)}
+        >
           Next event
         </button>
       </div>
@@ -64,6 +71,63 @@ function Replay({ test }) {
       </div>
       {test.eventsTruncated && <p>Showing only the last 2,000 events.</p>}
     </div>
+  );
+}
+
+function QuestionTimes({ questions, showAll }) {
+  const max = Math.max(...questions.map((q) => q.timeTakenSeconds || 0));
+  const [hovered, setHovered] = useState('');
+  function review(id) {
+    showAll();
+    requestAnimationFrame(() => {
+      const row = document.getElementById('question-' + id);
+      if (!row) return;
+      row.open = true;
+      row.querySelector('summary').focus({ preventScroll: true });
+      row.scrollIntoView({ block: 'start' });
+    });
+  }
+  return (
+    <section className="card response-map">
+      <div className="split">
+        <h2>{max ? 'Time per question' : 'Question overview'}</h2>
+        <span className="meta">{hovered || 'Select a question to review'}</span>
+      </div>
+      <div className={'time-bars' + (max ? '' : ' untimed')} onMouseLeave={() => setHovered('')}>
+        {questions.map((q) => {
+          const state = q.awardAll
+            ? 'Credited'
+            : q.isCorrect
+              ? 'Correct'
+              : q.attempted
+                ? 'Incorrect'
+                : 'Skipped';
+          const label = 'Q' + q.order + ' · ' + state + ' · ' + formatDuration(q.timeTakenSeconds);
+          return (
+            <button
+              key={q.id}
+              aria-label={label}
+              onFocus={() => setHovered(label)}
+              onMouseEnter={() => setHovered(label)}
+              onBlur={() => setHovered('')}
+              onClick={() => review(q.id)}
+            >
+              <span
+                data-status={state}
+                style={{ height: max ? Math.max(5, (84 * (q.timeTakenSeconds || 0)) / max) : 14 }}
+              />
+              {q.order}
+            </button>
+          );
+        })}
+      </div>
+      <div className="bar-legend">
+        <span>Correct</span>
+        <span>Incorrect</span>
+        <span>Skipped</span>
+        {questions.some((q) => q.awardAll) && <span>Credited</span>}
+      </div>
+    </section>
   );
 }
 
@@ -120,10 +184,11 @@ export default function Result() {
   ];
   return (
     <main className="wrap">
-      <h1>Test result</h1>
+      <PageHeading index={3}>Test result</PageHeading>
       {sessionStorage.getItem('expired:' + id) && (
         <p className="banner">
-          Some edits were unconfirmed. Only answers accepted by the server before submission or expiry count.
+          Some edits were unconfirmed. Only answers accepted by the server before submission or expiry
+          count.
         </p>
       )}
       <p>
@@ -158,6 +223,7 @@ export default function Result() {
           </div>
         ))}
       </div>
+      <QuestionTimes questions={test.questions} showAll={() => setFilter('All')} />
       <div className="actions">
         {counts.wrong > 0 && (
           <button className="btn btn-primary" disabled={busy} onClick={() => retry(false)}>
@@ -222,7 +288,7 @@ export default function Result() {
           const correct = [question.correct_ans].flat();
           const selected = [question.selected].flat();
           return (
-            <details key={question.id} className={`review ${status}`}>
+            <details id={'question-' + question.id} key={question.id} className={`review ${status}`}>
               <summary>
                 Q{question.order} · {status} · {formatMarks(question.marksAwarded)} marks ·{' '}
                 {formatDuration(question.timeTakenSeconds)} {question.markedForReview ? '· Flagged' : ''} ·{' '}

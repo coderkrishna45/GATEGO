@@ -39,6 +39,9 @@ In a second terminal, run `npm run web` and open the URL Vite prints. The dev pr
 
 ## Question bank
 
+- Press `/` or `Ctrl/⌘ K` outside a test to find labs, pages and questions. Use the arrow keys and Enter to open a result. The theme button cycles through light, dark and warm, and remembers the choice on this device.
+- **Study activity** shows the last 7 or 28 days in your browser’s time zone. Pick a day to see practice answers, mock answers and scheduling predictions. Mocks count on submission. Older practice totals without dated events appear only in the all-time summary.
+- **Test preview** shows the subject mix and time per question. Select a question in the results chart to open its review.
 - **Today** prioritises active attempts, delayed checks and unseen examples. **Labs** includes FCFS, conflict serializability, FIFO versus LRU, recursion trees and store-and-forward networks. Only FCFS tracks learning history.
 - **Practice** supports text search, removable filters, hints, saved exercises, issue reporting and figure zoom. Guests have three isolated examples at `/samples`.
 - **Mocks** offers custom sets, original-order paper replay and a 65-question, 100-mark simulation. A complete reviewed bank is required for the latter two modes. The demo seed deliberately falls short. Submitted results include an interactive event timeline, mark changes and separate retries for mistakes and skips.

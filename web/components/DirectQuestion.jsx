@@ -1,3 +1,4 @@
+import { PageHeading } from './Desk';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, CircleCheck, CircleX, RotateCcw } from 'lucide-react';
@@ -24,16 +25,24 @@ export function Samples() {
   }, []);
   if (questionId) return <DirectQuestion guest key={questionId} id={questionId} />;
   return (
-    <main className="wrap stack">
-      <h1>Sample questions</h1>
-      <p>Try three worked examples. Your answers here stay out of account history.</p>
+    <main className="wrap stack samples">
+      <PageHeading
+        index={0}
+        subtitle="Three worked examples. Your answers here stay out of account history."
+      >
+        Sample questions
+      </PageHeading>
       {error && <p role="alert">{error}</p>}
-      {items.map((q) => (
+      {items.map((q, i) => (
         <Link className="card" key={q.id} to={'/samples/' + q.id}>
-          <strong>
-            {q.subject} · {q.topic}
-          </strong>
-          <MathText text={q.text} />
+          <span className="sample-number">{i + 1}</span>
+          <div>
+            <strong>
+              {q.subject} · {q.topic}
+            </strong>
+            <MathText text={q.text} />
+          </div>
+          <ChevronRight size={18} />
         </Link>
       ))}
       <Link to="/practice">Open the full practice bank</Link>
@@ -76,8 +85,8 @@ export default function DirectQuestion({ id, query, guest = false }) {
         if (!active) return;
         setQuestion(data);
         if (!guest)
-          api(endpoint + id + '/open', { method: 'POST', body: { eventId: crypto.randomUUID() } }).catch(() =>
-            setError('Visit could not be saved. You can still answer.')
+          api(endpoint + id + '/open', { method: 'POST', body: { eventId: crypto.randomUUID() } }).catch(
+            () => setError('Visit could not be saved. You can still answer.')
           );
         started.current = performance.now();
       })

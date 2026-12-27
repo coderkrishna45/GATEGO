@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { api } from '../lib/api';
+import { PageHeading } from './Desk';
+import { AnswerBreakdown, SubjectChart } from './StudyCharts';
+import Activity, { studySummary } from './Activity';
 import { formatDuration } from '../lib/format';
 
 export default function Analytics() {
@@ -10,7 +11,7 @@ export default function Analytics() {
   const [map, setMap] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    api('/api/v1/analytics/summary')
+    studySummary()
       .then(({ data }) => {
         setSummary(data);
         setMap({
@@ -37,24 +38,31 @@ export default function Analytics() {
 
   if (!summary) return <main className="wrap">{error || 'Loading progress…'}</main>;
   const { overall, subjects, weakest } = summary;
-  const chart = subjects.filter((subject) => subject.accuracy !== null);
+
   return (
     <main className="wrap stack">
-      <h1>Your practice progress</h1>
-      <div className="grid">
+      <PageHeading index={3} subtitle="Practice and mock tests · All time">
+        Your progress
+      </PageHeading>
+      <div className="metrics">
         <div className="stat">
           Completed tests<b>{overall.completed}</b>
         </div>
         <div className="stat">
-          Accuracy on answered questions<b>{overall.accuracy === null ? '—' : `${overall.accuracy}%`}</b>
+          Answered accuracy<b>{overall.accuracy === null ? '—' : `${overall.accuracy}%`}</b>
         </div>
         <div className="stat">
           Questions answered<b>{overall.correct + overall.wrong}</b>
         </div>
         <div className="stat">
-          Elapsed practice and test time<b>{formatDuration(overall.seconds)}</b>
+          Time spent<b>{formatDuration(overall.seconds)}</b>
         </div>
       </div>
+      <div className="chart-pair">
+        <AnswerBreakdown counts={overall} />
+        <SubjectChart subjects={subjects} />
+      </div>
+      <Activity activity={summary.activity} />
       {weakest && (
         <section className="card">
           <h2>Recurring mistakes</h2>
@@ -76,8 +84,8 @@ export default function Analytics() {
         <h2>Scheduling lab</h2>
         <p>
           {summary.lab.firstRight} of {summary.lab.independent} unseen first tries correct ·{' '}
-          {summary.lab.corrections} assisted {summary.lab.corrections===1?'correction':'corrections'} · {summary.lab.retained} of {summary.lab.delayed}{' '}
-          delayed checks correct
+          {summary.lab.corrections} assisted {summary.lab.corrections === 1 ? 'correction' : 'corrections'}{' '}
+          · {summary.lab.retained} of {summary.lab.delayed} delayed checks correct
         </p>
         <Link to="/lab">
           {summary.lab.due
@@ -85,27 +93,12 @@ export default function Analytics() {
             : 'Take the optional diagnostic'}
         </Link>
       </section>
-      {chart.length > 0 && (
-        <section className="card">
-          <h2>Accuracy by subject</h2>
-          <ResponsiveContainer width="100%" height={Math.max(180, chart.length * 38)}>
-            <BarChart data={chart} layout="vertical" margin={{ right: 20 }}>
-              <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-              <XAxis type="number" domain={[0, 100]} unit="%" />
-              <YAxis type="category" dataKey="subject" width={100} />
-              <Tooltip formatter={(value) => [`${value}%`, 'Accuracy']} />
-              <Bar dataKey="accuracy" fill="var(--accent)" radius={[0, 6, 6, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </section>
-      )}
       <section className="card">
-        <h2>Topic evidence</h2>
+        <h2>Topics by chapter</h2>
         {!map.subjects.length && <p className="meta">Topics appear when questions are published.</p>}
         <p className="meta">
-          Accuracy includes retries. Evidence counts distinct unaided first attempts. Older records without
-          visit data contribute answered questions only. Practice sessions are grouped by day, mocks by
-          attempt.
+          Independent attempts count the first try on each question without hints. Practice sessions are
+          grouped by day, mocks by attempt.
         </p>
         {map.subjects.map((subject) => (
           <details key={subject.name} className="concept">

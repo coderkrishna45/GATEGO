@@ -1,3 +1,4 @@
+import { PageHeading } from './Desk';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BookOpen, ChevronDown, ChevronRight } from 'lucide-react';
@@ -45,7 +46,7 @@ function TopicTree({ subjects, query, setFilter }) {
           </button>
         )}
       </div>
-      <p className="meta">Counts include questions you’ve answered in either mode.</p>
+      <p className="meta">Questions attempted in practice and mocks.</p>
       <div className="practice-tree">
         {subjects.map((subject) => {
           const open = query.get('subject') === subject.name;
@@ -178,12 +179,12 @@ function BankQuestions({ query, taxonomy, setFilter, setPage, reset }) {
       >
         <input
           aria-label="Search questions"
-          placeholder="Search questions"
+          placeholder="Search by question text or topic"
           value={search}
           maxLength={120}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <button className="btn">Search</button>
+        <button className="btn btn-primary">Search</button>
       </form>
       <div className="actions">
         {[...query]
@@ -238,11 +239,11 @@ function BankQuestions({ query, taxonomy, setFilter, setPage, reset }) {
               onChange={(event) => setFilter('year', event.target.value)}
             >
               <option value="">Any year</option>
-              {[...new Set([...(taxonomy?.years || []).map(String), query.get('year')].filter(Boolean))].map(
-                (value) => (
-                  <option key={value}>{value}</option>
-                )
-              )}
+              {[
+                ...new Set([...(taxonomy?.years || []).map(String), query.get('year')].filter(Boolean)),
+              ].map((value) => (
+                <option key={value}>{value}</option>
+              ))}
             </select>
           </label>
         </div>
@@ -380,7 +381,7 @@ export default function PracticeBank() {
   return (
     <main className={'wrap practice-bank' + (open ? ' filters-open' : '')}>
       <header className="split">
-        <h1>Practice</h1>
+        <PageHeading index={0}>Question bank</PageHeading>
         <button className="btn mobile-filter" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Show results' : 'Filters · ' + [...query.keys()].filter((k) => k !== 'page').length}
         </button>

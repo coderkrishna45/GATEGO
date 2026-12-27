@@ -89,10 +89,13 @@ export default function Profile() {
   const current = history?.page === page ? history : null;
 
   return (
-    <main className="wrap stack">
+    <main className="wrap stack profile">
       <header>
         <div className="split">
-          <h1>{user.name}</h1>
+          <h1>
+            <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+            {user.name}
+          </h1>
           <button onClick={signOut} className="btn">
             Sign out
           </button>
@@ -123,7 +126,9 @@ export default function Profile() {
             {weakTopics.map(({ subject, chapter, topic, accuracy, skillId }) => (
               <li key={JSON.stringify([subject, chapter, topic])}>
                 <Link
-                  to={'/practice?' + new URLSearchParams(skillId ? { skillId } : { subject, chapter, topic })}
+                  to={
+                    '/practice?' + new URLSearchParams(skillId ? { skillId } : { subject, chapter, topic })
+                  }
                 >
                   {topic}
                 </Link>
@@ -154,7 +159,7 @@ export default function Profile() {
         ) : (
           <>
             {current.items.length ? (
-              <div className="stack">
+              <div className="stack section-gap">
                 {current.items.map((test) => {
                   const submitted = test.status === 'SUBMITTED';
                   const subject = [test.filters?.subject, test.filters?.chapter, test.filters?.topic]
@@ -208,8 +213,8 @@ export default function Profile() {
       <details className="card">
         <summary>Account, recovery and data</summary>
         <p>
-          We retain attempts, answers, time and optional lab confidence to recommend practice until you clear
-          them. A recovery code lets you reset your password without email.
+          We retain attempts, answers, time and optional lab confidence to recommend practice until you
+          clear them. A recovery code lets you reset your password without email.
         </p>
         <form className="stack" onSubmit={settings}>
           <label className="field">

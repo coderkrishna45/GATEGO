@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Calculator as CalculatorIcon, Flag, Timer } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import MathText from './MathText';
@@ -194,9 +195,13 @@ export default function TestRunner({ id }) {
           Q{index + 1} / {test.delivered}
         </button>
         <button className="btn" onClick={() => setCalculator(true)}>
+          <CalculatorIcon size={16} />
           Calculator
         </button>
-        <strong className={'timer' + (warn ? ' low' : '')}>{formatClock(remaining)}</strong>
+        <strong className={'timer' + (warn ? ' low' : '')}>
+          {' '}
+          <Timer size={18} /> {formatClock(remaining)}
+        </strong>
         <button aria-live="polite" className="save-state" onClick={() => session.current.flush()}>
           {status}
         </button>
@@ -223,6 +228,9 @@ export default function TestRunner({ id }) {
           <p className="palette-title">
             {test.delivered - unanswered} answered · {visited.length} opened
           </p>
+          <div className="track">
+            <span style={{ width: ((test.delivered - unanswered) * 100) / test.delivered + '%' }} />
+          </div>
           <div className="palette-grid">
             {test.questions.map((item, itemIndex) => {
               const state = answers[item.id] || {};
@@ -247,19 +255,29 @@ export default function TestRunner({ id }) {
                   onClick={() => jump(itemIndex)}
                 >
                   {item.order}
-                  {state.markedForReview && ' ⚑'}
+                  {state.markedForReview && <Flag size={11} fill="currentColor" />}
                 </button>
               );
             })}
           </div>
-          <p className="meta">
-            Blue · answered
-            <br />
-            Grey · opened
-            <br />
-            White · unseen
-            <br />⚑ · review
-          </p>
+          <div className="palette-key">
+            <span>
+              <i className="answered" />
+              Answered
+            </span>
+            <span>
+              <i className="visited" />
+              Opened
+            </span>
+            <span>
+              <i />
+              Unseen
+            </span>
+            <span>
+              <Flag size={13} />
+              Review
+            </span>
+          </div>
         </aside>
 
         <section className="question-card">

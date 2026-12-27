@@ -1,14 +1,12 @@
+import { PageHeading } from '../components/Desk';
 import GenerateForm from '../components/GenerateForm';
 
 export default function HomePage() {
   return (
-    <main className="wrap">
-      <section className="hero">
-        <h1>Mock tests</h1>
-        <p className="lede">
-          Check the marks and timing before you start.
-        </p>
-      </section>
+    <main className="wrap stack">
+      <PageHeading index={2} subtitle="Choose a format and preview the marks and timing before you start.">
+        Mock tests
+      </PageHeading>
       <GenerateForm />
     </main>
   );

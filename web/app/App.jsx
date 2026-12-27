@@ -114,7 +114,7 @@ export default function App() {
           <Route path="/lab" element={<Labs />} />
           <Route
             path="/"
-            element={loading ? <main className="wrap">Loading…</main> : user ? <Today /> : <Labs />}
+            element={loading ? <main className="wrap">Loading…</main> : user ? <Today /> : <Labs home />}
           />
           <Route
             path="/mock"

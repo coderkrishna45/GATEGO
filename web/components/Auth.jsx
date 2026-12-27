@@ -75,6 +75,11 @@ export function RequireAuth({ children, admin }) {
 export function AuthPage({ register = false, recover = false }) {
   const { user, signIn, loading } = useAuth();
   const { state } = useLocation();
+  const destination = {
+    '/mock': 'build a timed mock test',
+    '/analytics': 'view your progress',
+    '/practice': 'open the full question bank',
+  }[state?.from?.split('?')[0]];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (loading) return <main className="wrap">Loading session…</main>;
@@ -94,9 +99,16 @@ export function AuthPage({ register = false, recover = false }) {
   }
 
   return (
-    <main className="wrap narrow">
-      <h1>{recover ? 'Reset password' : register ? 'Create an account' : 'Sign in'}</h1>
+    <main className="wrap auth-page">
       <form className="card stack" onSubmit={submit}>
+        <div className="auth-cover">
+          <h1>{recover ? 'Reset password' : register ? 'Create an account' : 'Sign in'}</h1>
+          {destination && !recover && (
+            <p>
+              {register ? 'Create your account' : 'Sign in'} to {destination}.
+            </p>
+          )}
+        </div>
         {register && (
           <label className="field">
             Name
@@ -132,7 +144,11 @@ export function AuthPage({ register = false, recover = false }) {
         <button className="btn btn-primary" disabled={busy}>
           {recover ? 'Set new password' : register ? 'Create account' : 'Sign in'}
         </button>
-        {!recover && !register && <Link to="/recover">Forgot password?</Link>}
+        {!recover && !register && (
+          <Link to="/recover" state={state}>
+            Forgot password?
+          </Link>
+        )}
         <Link to={register || recover ? '/login' : '/register'} state={state}>
           {register || recover ? 'Already registered? Sign in' : 'New to GATEGO? Create an account'}
         </Link>

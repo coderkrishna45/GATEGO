@@ -88,6 +88,10 @@ test('integration with disposable MongoDB', { skip: !process.env.TEST_MONGO_URI 
     assert.equal(stats.overall.accuracy, 100);
     assert.equal(stats.weakest, null);
     assert.equal(stats.subjects.find((s) => s.subject === 'DBMS').seen, 1);
+    await call('analytics/summary?timeZone=invalid', u, null, 'GET', 400);
+    const { activity } = await call('analytics/summary?timeZone=Asia%2FKolkata', u);
+    assert.deepEqual(Object.values(activity), [{ mocks: 1, testAnswers: 1 }]);
+    assert.deepEqual((await call('analytics/summary?timeZone=UTC', a)).activity, {});
     const retry = await call('tests', u, { mode: 'SKIPPED_RETRY', sourceAttemptId: start.id }, 'POST', 201);
     assert.equal(retry.delivered, 1);
   });
@@ -221,6 +225,8 @@ test('integration with disposable MongoDB', { skip: !process.env.TEST_MONGO_URI 
       { userId: user.id, kind: 'PRACTICE', questionId: qs[0]._id },
       { at: new Date(Date.now() - 8 * 86400000) }
     );
+    const days = (await call('analytics/summary?timeZone=UTC', token)).activity;
+    assert.deepEqual(Object.values(days).map((d) => d.practice).sort(), [1, 2]);
     const weak = (await summary()).weakest;
     assert.equal(weak.skillId, 'algo.recurrence');
     assert.equal(weak.review.id, qs[0].id);

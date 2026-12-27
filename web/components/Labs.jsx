@@ -1,6 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, FlaskConical, Timer, RotateCcw } from 'lucide-react';
+import Desk, { PageHeading } from './Desk';
+import { ProcessChart, RecursionTree, PacketChart } from './LabFigures';
+import {
+  ArrowRight,
+  Cpu,
+  Database,
+  MemoryStick,
+  Network,
+  Workflow,
+  Timer,
+  RotateCcw,
+  Compass,
+  ArrowLeftRight,
+} from 'lucide-react';
 import { api } from '../lib/api';
 import { decimal } from '../lib/format';
 import {
@@ -44,8 +57,8 @@ export function Timeline({ input, reveal = true }) {
         <thead>
           <tr>
             <th>Process</th>
-            <th>Arrival</th>
-            <th>Burst</th>
+            <th>Arrival (ms)</th>
+            <th>Burst (ms)</th>
             {reveal && (
               <>
                 <th>Start</th>
@@ -144,18 +157,21 @@ export async function saveGuest() {
 }
 
 function Scheduling({ user }) {
+  const questionPanel = useRef(null);
   const [history, setHistory] = useState(null);
   const [input, setInput] = useState(initial);
   const [answer, setAnswer] = useState('');
   const [prediction, setPrediction] = useState(null);
   const [outcome, setOutcome] = useState(null);
   const [selection, setSelection] = useState(null);
-  const [hint, setHint] = useState(false);
+  const [hint, setHint] = useState('unused');
   const [confidence, setConfidence] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [start, setStart] = useState(Date.now);
-  const [reason, setReason] = useState('Start with simultaneous arrivals');
+  const [reason, setReason] = useState(
+    'First, all processes arrive together. In the next step, one arrives later.'
+  );
   const [confirmation, setConfirmation] = useState('');
   const [fixed, setFixed] = useState(false);
   useEffect(() => {
@@ -179,12 +195,13 @@ function Scheduling({ user }) {
       .catch((e) => setError(e.message));
   }, [user]);
   function next(jobs, why) {
+    questionPanel.current?.scrollIntoView({ block: 'start' });
     setReason(why);
     setInput(jobs);
     setAnswer('');
     setOutcome(null);
     setPrediction(null);
-    setHint(false);
+    setHint('unused');
     setConfidence('');
     setStart(Date.now());
     setConfirmation('');
@@ -220,7 +237,7 @@ function Scheduling({ user }) {
     setBusy(true);
     setError('');
     try {
-      const used = await record(value, hint, confirmation);
+      const used = await record(value, hint !== 'unused', confirmation);
       if (input === initial) {
         const pick = selectCase(input, value, used);
         if (pick) {
@@ -243,26 +260,33 @@ function Scheduling({ user }) {
   const matches = matching(input, outcome);
   const reveal = outcome !== null;
   const rows = schedule(input);
-  const row = matches.includes('turn') ? rows[0] :
-    (matches.includes('continuous') && !correct ? rows.find(r=>r.idle>0) : undefined) ||
-    rows.find(r=>r.arrival>0) || rows[0];
+  const row = matches.includes('turn')
+    ? rows[0]
+    : (matches.includes('continuous') && !correct ? rows.find((r) => r.idle > 0) : undefined) ||
+      rows.find((r) => r.arrival > 0) ||
+      rows[0];
   return (
     <>
-      <div className="lab-grid">
+      <div className="lab-grid" ref={questionPanel}>
         <section className="card stack">
           <div className="split">
-            <span className="eyebrow">
-              {input === initial ? 'Diagnostic' : selection ? 'Second prediction' : 'New case'}
+            <span className="eyebrow" aria-live="polite">
+              {input === initial
+                ? 'Step 1 of 2 · CPU scheduling'
+                : selection
+                  ? 'Step 2 of 2 · New arrival'
+                  : 'CPU scheduling · New case'}
             </span>
             <span className="meta">
-              <Timer size={15} /> 2 min · Generated
+              <Timer size={15} /> 2 min
             </span>
           </div>
           <h2>What is the average waiting time?</h2>
           <p>
-            Use first come, first served on one CPU. Break ties by process number. No switching cost. All
-            times in milliseconds.
+            One CPU runs processes in arrival order (FCFS). Break ties by process number. Ignore switching
+            time.
           </p>
+          {!reveal && <p className={selection ? 'insight' : 'meta'}>{reason}</p>}
           <Timeline input={input} reveal={reveal} />
           {!reveal && (
             <form className="stack" onSubmit={check}>
@@ -277,8 +301,8 @@ function Scheduling({ user }) {
                   required
                 />
               </label>
-              <div className="tabs">
-                <span>Confidence (optional)</span>
+              <div className="tabs confidence">
+                <span>Confidence</span>
                 {['Sure', 'Unsure', 'Guessing'].map((c) => (
                   <button
                     type="button"
@@ -295,12 +319,16 @@ function Scheduling({ user }) {
                   Check prediction <ArrowRight size={17} />
                 </button>
                 {!reason.startsWith('Seven-day') && (
-                  <button className="btn" type="button" onClick={() => setHint(true)}>
-                    Show hint
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() => setHint(hint === 'shown' ? 'hidden' : 'shown')}
+                  >
+                    {hint === 'shown' ? 'Hide hint' : 'Show hint'}
                   </button>
                 )}
               </div>
-              {hint && (
+              {hint === 'shown' && (
                 <p>
                   Count only the time a process is ready but waiting to run. Using a hint counts as assisted
                   practice.
@@ -314,29 +342,30 @@ function Scheduling({ user }) {
             </p>
           )}
         </section>
-        <aside className="card stack">
-          <span className="eyebrow">Why this question?</span>
-          <p>{reason}</p>
+        <aside className={reveal ? 'card stack' : 'stack'}>
           {!reveal && (
             <>
-              <div className="lab-illustration" aria-hidden="true">
-                {input.map((v, i) => (
-                  <span
-                    key={i}
-                    className={'j' + (i + 1)}
-                    style={{ width: (100 * v[1]) / Math.max(...input.map((r) => r[1])) + '%' }}
-                  >
-                    P{i + 1} · {v[1]} ms
-                  </span>
-                ))}
-              </div>
-              <p className="meta">Burst lengths · Work out the order before adding up the waits.</p>
+              <ProcessChart input={input} />
+              <section className="mountain">
+                <span className="eyebrow">
+                  <Compass size={16} /> Guided practice
+                </span>
+                <h2>Operating systems</h2>
+                <p>Try a scheduling question with a worked solution.</p>
+                <Link to={user ? '/practice?search=scheduling' : '/samples'}>
+                  Open practice <ArrowRight size={15} />
+                </Link>
+              </section>
             </>
           )}
           {reveal && (
             <>
               <h2 role="status">
-                {correct ? (hint ? 'Correct with help' : 'Correct prediction') : 'Compare your calculation'}
+                {correct
+                  ? hint !== 'unused'
+                    ? 'Correct with help'
+                    : 'Correct prediction'
+                  : 'Compare your calculation'}
               </h2>
               <p>
                 You predicted {outcome} ms. Mean wait = (
@@ -360,7 +389,8 @@ function Scheduling({ user }) {
               </p>
               {row && (
                 <p className="insight">
-                  {matches.includes('turn') && 'Turnaround includes the burst. Waiting ends when execution begins. '}
+                  {matches.includes('turn') &&
+                    'Turnaround includes the burst. Waiting ends when execution begins. '}
                   At P{row.id}, subtract arrival {row.arrival} from start {row.start}.{' '}
                   {row.idle > 0 && 'The CPU was idle for ' + row.idle + ' ms.'}
                 </p>
@@ -413,8 +443,8 @@ function Scheduling({ user }) {
                 <details>
                   <summary>How the case was chosen</summary>
                   <p>
-                    Separated {selection.split} of {selection.total} method pairs after rounding. Ties favour
-                    the smallest change to P3.{' '}
+                    Separated {selection.split} of {selection.total} method pairs after rounding. Ties
+                    favour the smallest change to P3.{' '}
                     {selection.split === 0 && 'These methods remain indistinguishable.'}
                   </p>
                   {selection.rules.map((k) => (
@@ -477,10 +507,10 @@ function TransferLab({ db }) {
       {db ? (
         <>
           <p>
-            Select two adjacent operations to swap their order. R reads and W writes. The number identifies
-            the transaction.
+            Use the arrows to swap neighbouring operations. R reads and W writes. The number identifies the
+            transaction.
           </p>
-          <div className="actions">
+          <div className="operations">
             {ops.map((op, i) => (
               <span key={op}>
                 <b>{op} </b>
@@ -495,7 +525,7 @@ function TransferLab({ db }) {
                       setGuess('');
                     }}
                   >
-                    ⇄
+                    <ArrowLeftRight size={17} />
                   </button>
                 )}
               </span>
@@ -504,7 +534,10 @@ function TransferLab({ db }) {
         </>
       ) : (
         <>
-          <p>Three empty frames. Change a page reference and predict the first difference in evictions.</p>
+          <p>
+            Three empty frames. FIFO evicts the oldest page. LRU evicts the least recently used page. Change
+            a reference below, then predict whether they evict the same pages.
+          </p>
           <div className="sequence">
             {seq.map((n, i) => (
               <label key={i}>
@@ -544,6 +577,17 @@ function TransferLab({ db }) {
                   ? 'The first cycle closes at step ' + cycle.step + '.'
                   : 'No cycle. The schedule is conflict serializable.'}
               </p>
+              <div className="route-diagram precedence" aria-label="Transaction order">
+                <b>T1</b>
+                <div>
+                  {edges.map((e) => (
+                    <div key={e.from}>
+                      {e.from === '1' ? '→' : '←'} {e.item}
+                    </div>
+                  ))}
+                </div>
+                <b>T2</b>
+              </div>
               {edges.map((e) => (
                 <p key={e.from + e.to} className={e === cycle ? 'banner' : 'insight'}>
                   T{e.from} → T{e.to} · conflict on {e.item} at step {e.step}
@@ -551,27 +595,34 @@ function TransferLab({ db }) {
               ))}
             </>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Page</th>
-                  <th>FIFO</th>
-                  <th>LRU</th>
-                </tr>
-              </thead>
-              <tbody>
-                {fifo.map((r, i) => (
-                  <tr key={i} className={i === diff ? 'banner' : ''}>
-                    <td>{r.page}</td>
-                    {[r, lru[i]].map((v, j) => (
-                      <td key={j}>
-                        {v.slots.join(' ')} · {v.hit ? 'hit' : v.evict ? 'out ' + v.evict : 'fill'}
-                      </td>
-                    ))}
+            <>
+              <p className="insight">
+                {diff < 0
+                  ? 'Both policies evict the same pages.'
+                  : 'The first difference is at reference ' + (diff + 1) + '.'}
+              </p>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Page</th>
+                    <th>FIFO</th>
+                    <th>LRU</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {fifo.map((r, i) => (
+                    <tr key={i} className={i === diff ? 'banner' : ''}>
+                      <td>{r.page}</td>
+                      {[r, lru[i]].map((v, j) => (
+                        <td key={j}>
+                          {v.slots.join(' ')} · {v.hit ? 'hit' : v.evict ? 'out ' + v.evict : 'fill'}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </>
       )}
@@ -589,7 +640,9 @@ function ScalingLab({ network }) {
   const max = Math.max(...levels.map((l) => l.work));
   return (
     <section className="card stack">
-      <h2>{network ? 'When does the final bit arrive?' : 'How much work is done across the entire tree?'}</h2>
+      <h2>
+        {network ? 'When does the final bit arrive?' : 'How much work is done across the entire tree?'}
+      </h2>
       <p>
         {network
           ? 'Send four packets from A through router B to C. Each link has a 2 ms propagation delay. A sends back to back at 1 ms per packet. B can receive and transmit concurrently, but must receive each whole packet before forwarding it. Ignore processing time.'
@@ -610,7 +663,21 @@ function ScalingLab({ network }) {
           ))}
         </select>
       </label>
-      {!network && <strong>T(n) = {value} T(n / 2) + n</strong>}
+      {network ? (
+        <div className="route-diagram">
+          <b>A</b>
+          <span>1 ms</span>
+          <b>B</b>
+          <span>{value} ms</span>
+          <b>C</b>
+        </div>
+      ) : (
+        <div className="tree-preview">
+          <strong>T(n) = {value} T(n / 2) + n</strong>
+          <RecursionTree branches={value} />
+          <small>Input size at each call · First three levels</small>
+        </div>
+      )}
       {guess === null ? (
         <form
           className="stack"
@@ -635,6 +702,7 @@ function ScalingLab({ network }) {
           </h3>
           {network ? (
             <>
+              <PacketChart packets={packets} />
               <table>
                 <thead>
                   <tr>
@@ -713,22 +781,25 @@ function ScalingLab({ network }) {
 }
 
 const labs = [
-  ['cpu', 'CPU scheduling', 'Can a correct answer hide a mistake?'],
-  ['db', 'DBMS', 'Transaction order'],
-  ['cache', 'Cache', 'Cache replacement'],
-  ['algo', 'Algorithms', 'Recursion trees'],
-  ['network', 'Networks', 'Packet pipelines'],
+  ['cpu', 'CPU scheduling', Cpu],
+  ['db', 'Transactions', Database],
+  ['cache', 'Page replacement', MemoryStick],
+  ['algo', 'Recursion trees', Workflow],
+  ['network', 'Networks', Network],
 ];
-export default function Labs() {
+export default function Labs({ home = false }) {
   const { user } = useAuth();
   const [query, setQuery] = useSearchParams();
-  const [mode, , title] = labs.find((l) => l[0] === query.get('mode')) || labs[0];
+  const [mode] = labs.find((l) => l[0] === query.get('mode')) || labs[0];
   return (
     <main className="wrap stack lab-page">
-      <div className="eyebrow">
-        <FlaskConical size={16} /> Concept labs
-      </div>
-      <h1>{title}</h1>
+      {home ? (
+        <Desk />
+      ) : (
+        <PageHeading index={1} subtitle="Make a prediction, then follow the calculation step by step.">
+          Concept labs
+        </PageHeading>
+      )}
       <select
         className="lab-picker"
         aria-label="Choose a concept lab"
@@ -741,13 +812,14 @@ export default function Labs() {
           </option>
         ))}
       </select>
-      <div className="tabs">
-        {labs.map(([k, v]) => (
-          <Link key={k} aria-current={mode === k ? 'page' : undefined} to={'/lab?mode=' + k}>
+      <nav className="tabs lab-tabs" aria-label="Concept labs">
+        {labs.map(([k, v, Icon]) => (
+          <Link key={k} aria-current={mode === k ? 'page' : undefined} to={'?mode=' + k}>
+            <Icon size={16} />
             {v}
           </Link>
         ))}
-      </div>
+      </nav>
       {mode === 'cpu' ? (
         <Scheduling key={user?.id} user={user} />
       ) : ['algo', 'network'].includes(mode) ? (
