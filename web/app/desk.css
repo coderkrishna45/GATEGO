@@ -48,8 +48,7 @@
   letter-spacing: -0.05em;
   color: var(--ink);
 }
-.brand img,
-.page-heading img {
+.brand img {
   filter: drop-shadow(0 2px 4px #11251e20);
 }
 .theme,
@@ -564,10 +563,6 @@
   .today {
     gap: 14px;
   }
-  .page-heading img {
-    width: 40px;
-    height: 40px;
-  }
   .page-heading {
     gap: 9px;
   }
@@ -774,12 +769,6 @@
 .study-row svg:last-child {
   margin-left: auto;
 }
-.chart-pair {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr;
-  gap: 16px;
-  align-items: start;
-}
 .breakdown,
 .subject-chart {
   align-content: start;
@@ -888,35 +877,6 @@
 .concept[open] > summary {
   color: var(--accent);
 }
-.auth-page {
-  max-width: 460px;
-  padding-top: clamp(30px, 8vh, 90px);
-}
-.auth-page form {
-  --pad: clamp(20px, 3vw, 32px);
-  padding: var(--pad);
-  overflow: hidden;
-}
-.auth-cover {
-  background:
-    linear-gradient(90deg, #102218dc, #10221836),
-    url(../assets/twilight.webp) center / cover;
-  padding: 52px var(--pad) 24px;
-  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 6px;
-  color: white;
-}
-.auth-cover h1 {
-  color: white;
-  margin: 0;
-  font-size: 32px;
-}
-.auth-cover p {
-  margin: 6px 0 0;
-}
-.auth-page a {
-  text-align: center;
-  font-size: 14px;
-}
 .samples {
   max-width: 930px;
 }
@@ -1000,9 +960,6 @@
   font-size: 17px;
 }
 @media (max-width: 960px) {
-  .chart-pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .practice-filter-field {
     display: grid;
     gap: 6px;
@@ -1237,33 +1194,8 @@
 .response-map .split {
   flex-wrap: wrap;
 }
-.profile header {
-  padding: 14px 0;
-}
-.profile h1,
-.profile .avatar {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0;
-}
-.profile h1 {
-  font-size: clamp(24px, 3vw, 32px);
-}
-.profile .avatar {
-  width: 48px;
-  height: 48px;
-  color: var(--accent);
-  flex: none;
-}
-.profile header p {
-  margin: 6px 0 0 62px;
-}
 .profile .item {
   display: flex;
-}
-.profile header .btn {
-  flex: none;
 }
 @media (max-width: 960px) {
   html {

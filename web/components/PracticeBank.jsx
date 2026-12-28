@@ -1,7 +1,7 @@
 import { PageHeading } from './Desk';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, ChevronDown, ChevronRight } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { api } from '../lib/api';
 import DirectQuestion from './DirectQuestion';
 import PracticeQuestionMeta from './PracticeQuestionMeta';
@@ -132,6 +132,7 @@ function TopicTree({ subjects, query, setFilter }) {
 
 function BankQuestions({ query, taxonomy, setFilter, setPage, reset }) {
   const params = query.toString();
+  const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState(query.get('search') || '');
   useEffect(() => setSearch(query.get('search') || ''), [params]);
   const [result, setResult] = useState(null);
@@ -201,11 +202,22 @@ function BankQuestions({ query, taxonomy, setFilter, setPage, reset }) {
             <h2 id="bank-questions">{scope.at(-1) || 'All questions'}</h2>
             {scope.length > 1 && <p className="meta">{scope.slice(0, -1).join(' / ')}</p>}
           </div>
-          {params && (
-            <button type="button" className="btn" onClick={reset}>
-              Reset filters
+          <div className="bank-tools">
+            {params && (
+              <button type="button" className="btn" onClick={reset}>
+                Reset filters
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn filter-toggle"
+              onClick={() => setExpanded(!expanded)}
+              aria-expanded={expanded}
+              aria-controls="advanced-filters"
+            >
+              <SlidersHorizontal size={15} /> {expanded ? 'Fewer filters' : 'More filters'}
             </button>
-          )}
+          </div>
         </div>
         <FilterPills
           label="Status"
@@ -213,52 +225,54 @@ function BankQuestions({ query, taxonomy, setFilter, setPage, reset }) {
           value={query.get('status') || 'ALL'}
           onChange={(value) => setFilter('status', value === 'ALL' ? '' : value)}
         />
-        <FilterPills
-          label="Question type"
-          values={typeFilters}
-          value={query.get('question_type') || ''}
-          onChange={(value) => setFilter('question_type', value)}
-        />
-        <div className="grid">
-          <label className="field">
-            Difficulty
-            <select
-              value={query.get('difficulty') || ''}
-              onChange={(event) => setFilter('difficulty', event.target.value)}
-            >
-              <option value="">Any difficulty</option>
-              {['Easy', 'Medium', 'Hard'].map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Paper
-            <select
-              value={query.get('paperSet') || ''}
-              onChange={(event) => setFilter('paperSet', event.target.value)}
-            >
-              <option value="">All questions</option>
-              <option value="OFFICIAL">All official papers</option>
-              <option value="CS">CS · Single session</option>
-              <option value="CS1">CS1</option>
-              <option value="CS2">CS2</option>
-            </select>
-          </label>
-          <label className="field">
-            Year
-            <select
-              value={query.get('year') || ''}
-              onChange={(event) => setFilter('year', event.target.value)}
-            >
-              <option value="">Any year</option>
-              {[...new Set([...(taxonomy?.years || []).map(String), query.get('year')].filter(Boolean))].map(
-                (value) => (
+        <div id="advanced-filters" className={expanded ? 'expanded' : ''}>
+          <FilterPills
+            label="Question type"
+            values={typeFilters}
+            value={query.get('question_type') || ''}
+            onChange={(value) => setFilter('question_type', value)}
+          />
+          <div className="grid">
+            <label className="field">
+              Difficulty
+              <select
+                value={query.get('difficulty') || ''}
+                onChange={(event) => setFilter('difficulty', event.target.value)}
+              >
+                <option value="">Any difficulty</option>
+                {['Easy', 'Medium', 'Hard'].map((value) => (
                   <option key={value}>{value}</option>
-                )
-              )}
-            </select>
-          </label>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Paper
+              <select
+                value={query.get('paperSet') || ''}
+                onChange={(event) => setFilter('paperSet', event.target.value)}
+              >
+                <option value="">All questions</option>
+                <option value="OFFICIAL">All official papers</option>
+                <option value="CS">CS · Single session</option>
+                <option value="CS1">CS1</option>
+                <option value="CS2">CS2</option>
+              </select>
+            </label>
+            <label className="field">
+              Year
+              <select
+                value={query.get('year') || ''}
+                onChange={(event) => setFilter('year', event.target.value)}
+              >
+                <option value="">Any year</option>
+                {[
+                  ...new Set([...(taxonomy?.years || []).map(String), query.get('year')].filter(Boolean)),
+                ].map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -393,12 +407,11 @@ export default function PracticeBank() {
     setQuery(next);
   }
 
-  if (questionId)
-    return <DirectQuestion key={questionId + '?' + query} id={questionId} query={query.toString()} />;
+  if (questionId) return <DirectQuestion id={questionId} query={query.toString()} />;
   return (
     <main className={'wrap practice-bank' + (open ? ' filters-open' : '')}>
       <header className="split">
-        <PageHeading index={0}>Question bank</PageHeading>
+        <PageHeading>Question bank</PageHeading>
         <button className="btn mobile-filter" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Show results' : 'Filters · ' + [...query.keys()].filter((k) => k !== 'page').length}
         </button>

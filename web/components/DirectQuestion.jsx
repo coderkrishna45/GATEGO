@@ -1,8 +1,18 @@
+import FocusButton from './FocusButton';
 import StudyLinks, { answerIssue } from './StudyLinks';
 import { PageHeading } from './Desk';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, CircleCheck, CircleX, RotateCcw } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bookmark,
+  Lightbulb,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  CircleX,
+  RotateCcw,
+} from 'lucide-react';
 import { api } from '../lib/api';
 import { formatMarks, decimal, keyLabel, labFor } from '../lib/format';
 import { FigureImages, QuestionPrompt } from './FigureImages';
@@ -25,10 +35,10 @@ export function Samples() {
       .then(({ data }) => setItems(data))
       .catch((e) => setError(e.message));
   }, []);
-  if (questionId) return <DirectQuestion guest key={questionId} id={questionId} />;
+  if (questionId) return <DirectQuestion guest id={questionId} />;
   return (
     <main className="wrap stack samples">
-      <PageHeading index={0} subtitle="Three worked examples. Your answers here stay out of account history.">
+      <PageHeading subtitle="Three worked examples. Your answers here stay out of account history.">
         Sample questions
       </PageHeading>
       {error && <p role="alert">{error}</p>}
@@ -50,8 +60,23 @@ export function Samples() {
 }
 
 export default function DirectQuestion({ id, query, guest = false }) {
-  const endpoint = guest ? '/api/v1/samples/' : '/api/v1/practice/questions/';
   const base = guest ? '/samples' : '/practice';
+  const queryString = query ? '?' + query : '';
+  return (
+    <main className="wrap practice-solver stack">
+      <div className="split">
+        <Link to={base + queryString}>
+          <ArrowLeft size={17} /> Back to bank
+        </Link>
+        <FocusButton />
+      </div>
+      <Question key={id + queryString} id={id} base={base} guest={guest} queryString={queryString} />
+    </main>
+  );
+}
+
+function Question({ id, guest, base, queryString }) {
+  const endpoint = guest ? '/api/v1/samples/' : '/api/v1/practice/questions/';
   const [question, setQuestion] = useState(null);
   const [answer, setAnswer] = useState('');
   const [result, setResult] = useState(null);
@@ -74,7 +99,6 @@ export default function DirectQuestion({ id, query, guest = false }) {
   }
   const started = useRef(0);
   const sending = useRef(false);
-  const queryString = query ? '?' + query : '';
 
   useEffect(() => {
     let active = true;
@@ -146,12 +170,7 @@ export default function DirectQuestion({ id, query, guest = false }) {
   const official = result ? (result.correct_answer?.alternatives || [result.correct_answer]).flat() : [];
   const hasAnswer = selected.length > 0 && (!numerical || decimal(answer));
   return (
-    <main className="wrap practice-solver stack">
-      <div>
-        <Link className="btn" to={base + queryString}>
-          <ArrowLeft size={17} aria-hidden="true" /> Back to bank
-        </Link>
-      </div>
+    <>
       {loadingError ? (
         <section className="card">
           <p role="alert" className="error">
@@ -172,7 +191,19 @@ export default function DirectQuestion({ id, query, guest = false }) {
       ) : (
         <section className="card practice-solver-card" aria-labelledby="direct-question-heading">
           <div className="practice-solver-heading">
-            <h1 id="direct-question-heading">{question.taxonomy?.topic || 'Practice question'}</h1>
+            <div className="split solver-title">
+              <h1 id="direct-question-heading">{question.taxonomy?.topic || 'Practice question'}</h1>
+              {!guest && (
+                <button
+                  className="solver-tool"
+                  aria-pressed={Boolean(question.saved)}
+                  onClick={() => action('bookmark', { saved: !question.saved })}
+                >
+                  <Bookmark size={16} fill={question.saved ? 'currentColor' : 'none'} />
+                  {question.saved ? 'Remove bookmark' : 'Save for later'}
+                </button>
+              )}
+            </div>
             <PracticeQuestionMeta question={question} />
             {!question.awardAll && question.negative_marking > 0 && (
               <p className="meta">
@@ -182,20 +213,6 @@ export default function DirectQuestion({ id, query, guest = false }) {
             )}
           </div>
           <QuestionPrompt question={question} className="prompt" />
-          <div className="actions">
-            {!guest && (
-              <button className="btn" onClick={() => action('bookmark', { saved: !question.saved })}>
-                {question.saved ? 'Remove bookmark' : 'Save for later'}
-              </button>
-            )}
-            {question.hint && !result && (
-              <button className="btn" onClick={() => setHint(true)}>
-                Show a hint
-              </button>
-            )}
-          </div>
-          {hint && <p className="insight">{question.hint} · Assisted practice</p>}
-
           {question.awardAll ? (
             <p className="insight">
               The official key awards full marks to everyone. This question is excluded from practice
@@ -292,7 +309,22 @@ export default function DirectQuestion({ id, query, guest = false }) {
                   <button className="btn btn-primary" disabled={!hasAnswer || checking}>
                     {checking ? 'Checking…' : 'Check Answer'}
                   </button>
+                  {question.hint && !hint && (
+                    <button
+                      type="button"
+                      className="solver-tool"
+                      disabled={checking}
+                      onClick={() => setHint(true)}
+                    >
+                      <Lightbulb size={16} /> Show a hint
+                    </button>
+                  )}
                 </div>
+              )}
+              {hint && (
+                <p role="status" className="insight">
+                  {question.hint} · Assisted practice
+                </p>
               )}
             </form>
           )}
@@ -386,6 +418,6 @@ export default function DirectQuestion({ id, query, guest = false }) {
           </nav>
         </section>
       )}
-    </main>
+    </>
   );
 }

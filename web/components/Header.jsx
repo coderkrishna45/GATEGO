@@ -137,7 +137,7 @@ export default function Header() {
   if (exam) return null;
   return (
     <>
-      <header className="topbar">
+      <header className={pathname === '/' ? 'topbar' : 'topbar interior-bar'}>
         <div className="bar-inner">
           <Link to="/" className="brand">
             <img src={logo} width="36" height="36" alt="" />
@@ -195,9 +195,11 @@ export default function Header() {
                 {user.name.slice(0, 1).toUpperCase()}
               </Link>
             ) : (
-              <Link className="btn btn-primary" to="/login">
-                Sign in
-              </Link>
+              !/^\/(login|register|recover)\/?$/.test(pathname) && (
+                <Link className="btn btn-primary" to="/login">
+                  Sign in
+                </Link>
+              )
             )}
           </div>
         </div>

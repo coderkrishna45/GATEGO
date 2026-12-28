@@ -109,8 +109,8 @@ export default function App() {
       <Suspense fallback={<main className="wrap">Loading…</main>}>
         <Routes>
           <Route path="/login" element={<AuthPage />} />
-          <Route path="/register" element={<AuthPage register />} />
-          <Route path="/recover" element={<AuthPage recover />} />
+          <Route path="/register" element={<AuthPage key="register" register />} />
+          <Route path="/recover" element={<AuthPage key="recover" recover />} />
           <Route path="/samples/:questionId?" element={<Samples />} />
           <Route
             path="/study"

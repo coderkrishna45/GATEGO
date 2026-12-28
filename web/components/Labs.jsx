@@ -1,3 +1,4 @@
+import FocusButton from './FocusButton';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Desk, { PageHeading } from './Desk';
@@ -792,13 +793,16 @@ export default function Labs({ home = false }) {
   const [query, setQuery] = useSearchParams();
   const [mode] = labs.find((l) => l[0] === query.get('mode')) || labs[0];
   return (
-    <main className="wrap stack lab-page">
+    <main className={'wrap stack lab-page' + (home ? '' : ' standalone-lab')}>
       {home ? (
         <Desk />
       ) : (
-        <PageHeading index={1} subtitle="Make a prediction, then follow the calculation step by step.">
-          Concept labs
-        </PageHeading>
+        <div className="split">
+          <PageHeading subtitle="Make a prediction, then follow the calculation step by step.">
+            Concept labs
+          </PageHeading>
+          <FocusButton />
+        </div>
       )}
       <select
         className="lab-picker"

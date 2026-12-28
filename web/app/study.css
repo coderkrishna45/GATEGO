@@ -31,12 +31,10 @@
   border-radius: 16px;
 }
 .study-shortcuts svg,
-.workshop-row svg,
-.study-tool svg {
+.workshop-row svg {
   color: var(--accent);
 }
 .study-shortcuts a:hover,
-.study-tool:hover,
 .workshop-row:hover,
 .study-tabs a:hover {
   background: var(--accent-soft);
@@ -230,10 +228,6 @@
 }
 .study-feature h2 {
   font-size: 23px;
-}
-.study-tool {
-  text-decoration: none;
-  color: var(--ink);
 }
 .study-tip {
   padding: 16px;

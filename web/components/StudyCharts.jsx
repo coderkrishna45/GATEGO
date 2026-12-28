@@ -6,8 +6,16 @@ import { formatPercent } from '../lib/format';
 export function AnswerBreakdown({ counts }) {
   const { correct, wrong, unattempted } = counts;
   const total = correct + wrong + unattempted;
-  const right = total ? (correct * 100) / total : 0;
-  const answered = total ? ((correct + wrong) * 100) / total : 0;
+  if (!total)
+    return (
+      <section className="card stack breakdown empty">
+        <h2>Answer breakdown</h2>
+        <p className="meta">Answer a practice question or submit a test to see your results here.</p>
+        <Link to="/practice">Choose a question →</Link>
+      </section>
+    );
+  const right = (correct * 100) / total;
+  const answered = ((correct + wrong) * 100) / total;
   return (
     <section className="card stack breakdown">
       <h2>Answer breakdown</h2>
@@ -27,11 +35,7 @@ export function AnswerBreakdown({ counts }) {
           ))}
         </div>
       </div>
-      <p className="meta">
-        {total
-          ? 'Includes repeated attempts. Skips are excluded from accuracy.'
-          : 'Answer a practice question or submit a test to see your results here.'}
-      </p>
+      <p className="meta">Includes repeated attempts. Skips are excluded from accuracy.</p>
     </section>
   );
 }

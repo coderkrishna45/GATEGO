@@ -1,3 +1,4 @@
+import FocusButton from './FocusButton';
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -101,7 +102,7 @@ function Settings({ data: { plan, subjects, calendar }, save, cancel, busy }) {
     </form>
   );
 }
-function Plan({ data: { calendar: c, plan, items, units, issues, online }, edit }) {
+function Plan({ data: { calendar: c, plan, items, units, issues }, edit }) {
   const [index, set] = useState(0);
   const d = c.days[index];
   const checked = items.filter((i) => !i.front && !i.topic);
@@ -277,22 +278,12 @@ function Plan({ data: { calendar: c, plan, items, units, issues, online }, edit 
           </button>
         </section>
 
-        <Link to="/study?tab=coach" className="card stack study-tool">
-          <MessagesSquare />
-          <h2>AI examiner</h2>
-          <p>Explain a rule in your own words. Check your reasoning against a worked example.</p>
-          <strong>{online ? 'Start a viva' : 'Open local review'} →</strong>
-        </Link>
-        <Link to="/study?tab=syllabus" className="card stack study-tool">
-          <Library />
-          <h2>Syllabus & references</h2>
-          <p>Plan reading beyond workshops. Keep a lecture link, add notes and schedule recall.</p>
-        </Link>
-        <Link to="/study?tab=mistakes" className="card stack study-tool">
-          <ScanSearch />
-          <h2>{issues.length} recent mistakes & skips</h2>
-          <p>Recover the reasoning behind lost marks. Keep the lesson for your next revision.</p>
-        </Link>
+        {issues.length > 0 && (
+          <Link to="/study?tab=mistakes" className="workshop-row">
+            <ScanSearch size={17} /> <span>Review mistakes and skips ({issues.length})</span>
+            <ChevronRight size={16} />
+          </Link>
+        )}
       </aside>
     </div>
   );
@@ -448,10 +439,14 @@ export default function Study() {
     <main className="wrap stack study">
       <div className="split">
         <h1>Study desk</h1>
-        {data && (
-          <span className="meta">
-            {data.calendar.today} · {data.plan.zone}
-          </span>
+        {tab !== 'plan' ? (
+          <FocusButton key={tab} />
+        ) : (
+          data && (
+            <span className="meta">
+              {data.calendar.today} · {data.plan.zone}
+            </span>
+          )
         )}
       </div>
       <nav aria-label="Study workspace" className="study-tabs">

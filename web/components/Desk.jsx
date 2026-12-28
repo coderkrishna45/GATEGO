@@ -21,10 +21,9 @@ const apps = [
   [progress, 'Progress', '/analytics', 'Accuracy & review', '#ff832f'],
 ];
 
-export function PageHeading({ index, children, subtitle }) {
+export function PageHeading({ children, subtitle }) {
   return (
     <div className="page-heading">
-      <img src={apps[index][0]} width="54" height="54" alt="" />
       <div>
         <h1>{children}</h1>
         {subtitle && <p className="meta">{subtitle}</p>}

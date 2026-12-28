@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calculator as CalculatorIcon, Flag, Timer } from 'lucide-react';
+import { Calculator as CalculatorIcon, Flag, PanelLeft, Timer } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import MathText from './MathText';
@@ -9,6 +9,8 @@ import { formatClock, formatMarks, isAnswered, sourceLabel } from '../lib/format
 import { useAuth } from './Auth';
 import { attemptSession } from '../lib/attempt';
 import Dialog, { Calculator } from './Dialog';
+
+const desktopQuery = '(min-width: 821px)';
 
 export default function TestRunner({ id }) {
   const navigate = useNavigate();
@@ -22,7 +24,13 @@ export default function TestRunner({ id }) {
   const [status, setStatus] = useState('Connecting…');
   const [confirming, setConfirming] = useState(false);
   const [calculator, setCalculator] = useState(false);
-  const [drawer, setDrawer] = useState(false);
+  const [drawer, setDrawer] = useState(() => window.matchMedia(desktopQuery).matches);
+  useEffect(() => {
+    const desktop = window.matchMedia(desktopQuery);
+    const update = () => setDrawer(desktop.matches);
+    desktop.addEventListener('change', update);
+    return () => desktop.removeEventListener('change', update);
+  }, []);
   const [submitting, setSubmitting] = useState(false);
   const session = useRef(null);
   const deadline = useRef(0);
@@ -80,7 +88,7 @@ export default function TestRunner({ id }) {
     if (next < 0 || next >= test.questions.length) return;
     writeAnswer(question.id, {}, next);
     if (clock() && !finishing.current && !status.startsWith('Conflict')) setIndex(next);
-    setDrawer(false);
+    if (!window.matchMedia(desktopQuery).matches) setDrawer(false);
     window.scrollTo(0, 0);
   }
 
@@ -191,8 +199,14 @@ export default function TestRunner({ id }) {
         >
           Save & exit
         </button>
-        <button className="btn" onClick={() => setDrawer(!drawer)} aria-expanded={drawer}>
-          Q{index + 1} / {test.delivered}
+        <button
+          className="btn"
+          onClick={() => setDrawer(!drawer)}
+          aria-expanded={drawer}
+          aria-controls="test-palette"
+          title="Toggle question list"
+        >
+          <PanelLeft size={16} />Q{index + 1} / {test.delivered}
         </button>
         <button className="btn" onClick={() => setCalculator(true)}>
           <CalculatorIcon size={16} />
@@ -202,7 +216,12 @@ export default function TestRunner({ id }) {
           {' '}
           <Timer size={18} /> {formatClock(remaining)}
         </strong>
-        <button aria-live="polite" className="save-state" onClick={() => session.current.flush()}>
+        <button
+          aria-live="polite"
+          className="save-state"
+          data-unsaved={status.startsWith('Unsaved')}
+          onClick={() => session.current.flush()}
+        >
           {status}
         </button>
       </header>
@@ -224,7 +243,7 @@ export default function TestRunner({ id }) {
       )}
       <main className={'test-shell' + (drawer ? ' open' : '')}>
         {calculator && <Calculator close={() => setCalculator(false)} />}
-        <aside className="palette">
+        <aside id="test-palette" className="palette">
           <p className="palette-title">
             {test.delivered - unanswered} answered · {visited.length} opened
           </p>
@@ -380,22 +399,23 @@ export default function TestRunner({ id }) {
             <button
               type="button"
               className="btn"
+              aria-pressed={marked}
               onClick={() => writeAnswer(question.id, { markedForReview: !marked })}
             >
-              {marked ? 'Marked for review' : 'Mark for review'}
+              <Flag size={15} /> {marked ? 'Marked for review' : 'Mark for review'}
             </button>
             <div className="actions" style={{ marginTop: 0 }}>
               <button type="button" className="btn" disabled={index === 0} onClick={() => jump(index - 1)}>
                 Previous
               </button>
               {index < test.questions.length - 1 ? (
-                <button type="button" className="btn" onClick={() => jump(index + 1)}>
+                <button type="button" className="btn btn-primary" onClick={() => jump(index + 1)}>
                   Next
                 </button>
               ) : null}
               <button
                 type="button"
-                className="btn btn-primary"
+                className={index === test.questions.length - 1 ? 'btn btn-primary' : 'btn'}
                 disabled={submitting}
                 onClick={() => setConfirming(true)}
               >

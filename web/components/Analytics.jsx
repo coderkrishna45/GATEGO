@@ -40,15 +40,15 @@ export default function Analytics() {
   const { overall, subjects, weakest } = summary;
 
   return (
-    <main className="wrap stack">
-      <PageHeading index={3} subtitle="Practice and mock tests · All time">
-        Your progress
-      </PageHeading>
-      <div className="actions">
-        <Link to="/study">Delayed recall & weekly plan</Link>
-        <Link to="/study?tab=mistakes">Review mistakes</Link>
+    <main className="wrap stack progress-page">
+      <div className="split progress-heading">
+        <PageHeading subtitle="Practice and mock tests · All time">Your progress</PageHeading>
+        <div className="actions">
+          <Link to="/study">Delayed recall & weekly plan</Link>
+          <Link to="/study?tab=mistakes">Review mistakes</Link>
+        </div>
       </div>
-      <div className="metrics">
+      <div className="metrics metric-strip">
         <div className="stat">
           Completed tests<b>{overall.completed}</b>
         </div>
@@ -62,11 +62,11 @@ export default function Analytics() {
           Time spent<b>{formatDuration(overall.seconds)}</b>
         </div>
       </div>
-      <div className="chart-pair">
+      <div className="progress-charts">
         <AnswerBreakdown counts={overall} />
         <SubjectChart subjects={subjects} />
+        <Activity activity={summary.activity} />
       </div>
-      <Activity activity={summary.activity} />
       {weakest && (
         <section className="card">
           <h2>Recurring mistakes</h2>

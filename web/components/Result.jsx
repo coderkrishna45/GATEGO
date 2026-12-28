@@ -189,8 +189,8 @@ export default function Result() {
     ['Skipped', counts.unattempted],
   ];
   return (
-    <main className="wrap">
-      <PageHeading index={3}>Test result</PageHeading>
+    <main className="wrap results-page">
+      <PageHeading>Test result</PageHeading>
       {sessionStorage.getItem('expired:' + id) && (
         <p className="banner">
           Some edits were unconfirmed. Only answers accepted by the server before submission or expiry count.
@@ -209,32 +209,13 @@ export default function Result() {
           {test.questions.filter((q) => q.awardAll).length} credited to everyone and excluded from accuracy.
         </p>
       )}
-      {test.topics?.length > 0 && (
-        <details className="card">
-          <summary>Marks by topic</summary>
-          {test.topics.map((t, i) => (
-            <p key={i}>
-              {t.subject} · {t.topic} · {formatMarks(t.obtained)} / {formatMarks(t.maximum)} ·{' '}
-              {formatPercent(t.accuracy)} answered accuracy
-            </p>
-          ))}
-        </details>
-      )}
-      <div className="stats">
+      <div className="stats metric-strip">
         {metrics.map(([label, value]) => (
           <div className="stat" key={label}>
             {label}
             <b>{value}</b>
           </div>
         ))}
-      </div>
-      <div className="actions">
-        <Link className="btn" to="/study?tab=mistakes">
-          Review mistakes
-        </Link>
-        <Link className="btn" to="/mock?mode=SPRINT">
-          Generate a new sprint
-        </Link>
       </div>
       <QuestionTimes questions={test.questions} showAll={() => setFilter('All')} />
       <div className="actions">
@@ -248,25 +229,36 @@ export default function Result() {
             Retry skipped
           </button>
         )}
-        <Link className="btn" to="/mock">
-          Build another test
-        </Link>
+        <Link to="/study?tab=mistakes">Review mistakes</Link>
       </div>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <details className="card section-gap">
-        <summary>Attempt replay · {test.events?.length || 0} saved events</summary>
-        <p className="meta">
-          Server times from start. Question times are estimates. Only saved changes are included.
-        </p>
-        <Replay test={test} />
-        <small>
-          Blueprint {test.blueprint} · Seed {test.seed}
-        </small>
-      </details>
+      <div className="result-details">
+        {test.topics?.length > 0 && (
+          <details className="card">
+            <summary>Marks by topic</summary>
+            {test.topics.map((t, i) => (
+              <p key={i}>
+                {t.subject} · {t.topic} · {formatMarks(t.obtained)} / {formatMarks(t.maximum)} ·{' '}
+                {formatPercent(t.accuracy)} answered accuracy
+              </p>
+            ))}
+          </details>
+        )}
+        <details className="card">
+          <summary>Attempt replay · {test.events?.length || 0} saved events</summary>
+          <p className="meta">
+            Server times from start. Question times are estimates. Only saved changes are included.
+          </p>
+          <Replay test={test} />
+          <small>
+            Blueprint {test.blueprint} · Seed {test.seed}
+          </small>
+        </details>
+      </div>
       <h2>Question review</h2>
       <div className="tabs">
         {['All', 'Wrong', 'Skipped', 'Marked', 'Slow'].map((v) => (
@@ -376,6 +368,10 @@ export default function Result() {
             </details>
           );
         })}
+      </div>
+      <div className="actions">
+        <Link to="/mock">Build another test</Link>
+        <Link to="/mock?mode=SPRINT">Generate a new sprint</Link>
       </div>
     </main>
   );
