@@ -5,11 +5,12 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, CircleCheck, CircleX, RotateCcw } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatMarks, decimal, keyLabel, labFor } from '../lib/format';
-import { FigureImages } from './FigureImages';
+import { FigureImages, QuestionPrompt } from './FigureImages';
 import MathText from './MathText';
 import PracticeQuestionMeta from './PracticeQuestionMeta';
 
 function answerText(answer) {
+  if (answer?.alternatives) return answer.alternatives.map(answerText).join(' or ');
   if (Array.isArray(answer)) return answer.join(', ');
   if (answer && typeof answer === 'object') return `${answer.min} to ${answer.max}`;
   return String(answer ?? '');
@@ -142,7 +143,7 @@ export default function DirectQuestion({ id, query, guest = false }) {
   const multiple = question?.question_type === 'MSQ';
   const numerical = question?.question_type === 'NAT';
   const selected = Array.isArray(answer) ? answer : answer ? [answer] : [];
-  const official = result ? [result.correct_answer].flat() : [];
+  const official = result ? (result.correct_answer?.alternatives || [result.correct_answer]).flat() : [];
   const hasAnswer = selected.length > 0 && (!numerical || decimal(answer));
   return (
     <main className="wrap practice-solver stack">
@@ -173,15 +174,14 @@ export default function DirectQuestion({ id, query, guest = false }) {
           <div className="practice-solver-heading">
             <h1 id="direct-question-heading">{question.taxonomy?.topic || 'Practice question'}</h1>
             <PracticeQuestionMeta question={question} />
-            {question.negative_marking > 0 && (
+            {!question.awardAll && question.negative_marking > 0 && (
               <p className="meta">
                 Wrong answer penalty {formatMarks(question.negative_marking)}{' '}
                 {question.negative_marking === 1 ? 'mark' : 'marks'}
               </p>
             )}
           </div>
-          <MathText className="prompt" text={question.content?.text} />
-          <FigureImages content={question.content} alt={question.figureAlt} />
+          <QuestionPrompt question={question} className="prompt" />
           <div className="actions">
             {!guest && (
               <button className="btn" onClick={() => action('bookmark', { saved: !question.saved })}>
@@ -196,89 +196,106 @@ export default function DirectQuestion({ id, query, guest = false }) {
           </div>
           {hint && <p className="insight">{question.hint} · Assisted practice</p>}
 
-          <form onSubmit={check}>
-            <fieldset className="practice-answer-fields" disabled={checking || Boolean(result)}>
-              <legend>
-                {numerical
-                  ? 'Numerical answer'
-                  : multiple
-                    ? 'Select all correct options'
-                    : 'Select one option'}
-              </legend>
-              {numerical ? (
-                <input
-                  aria-label="Numerical answer"
-                  inputMode="decimal"
-                  maxLength={100}
-                  value={answer}
-                  onChange={(event) => setAnswer(event.target.value)}
-                />
-              ) : (
-                question.options.map((option) => {
-                  const checked = selected.includes(option.key);
-                  const isOfficial = official.includes(option.key);
-                  const style = result
-                    ? isOfficial
-                      ? ' correct'
+          {question.awardAll ? (
+            <p className="insight">
+              The official key awards full marks to everyone. This question is excluded from practice
+              accuracy.
+            </p>
+          ) : (
+            <form onSubmit={check}>
+              <fieldset
+                className={
+                  question.content?.paperImage && !numerical
+                    ? 'practice-answer-fields paper-choices'
+                    : 'practice-answer-fields'
+                }
+                disabled={checking || Boolean(result)}
+              >
+                <legend>
+                  {numerical
+                    ? 'Numerical answer'
+                    : multiple
+                      ? 'Select all correct options'
+                      : 'Select one option'}
+                </legend>
+                {numerical ? (
+                  <input
+                    aria-label="Numerical answer"
+                    inputMode="decimal"
+                    maxLength={100}
+                    value={answer}
+                    onChange={(event) => setAnswer(event.target.value)}
+                  />
+                ) : (
+                  question.options.map((option) => {
+                    const checked = selected.includes(option.key);
+                    const isOfficial = official.includes(option.key);
+                    const style = result
+                      ? isOfficial
+                        ? ' correct'
+                        : checked
+                          ? ' incorrect'
+                          : ''
                       : checked
-                        ? ' incorrect'
-                        : ''
-                    : checked
-                      ? ' selected'
-                      : '';
-                  return (
-                    <div
-                      onClick={(e) => {
-                        if (!e.target.closest('input,label,button,a'))
-                          e.currentTarget.querySelector('input').click();
-                      }}
-                      className={'practice-choice' + style}
-                      key={option.key}
-                    >
-                      <input
-                        id={'practice-choice-' + option.key}
-                        aria-labelledby={'practice-label-' + option.key + ' practice-text-' + option.key}
-                        type={multiple ? 'checkbox' : 'radio'}
-                        name="practice-answer"
-                        checked={checked}
-                        onChange={(event) =>
-                          setAnswer(
-                            multiple
-                              ? event.target.checked
-                                ? [...selected, option.key]
-                                : selected.filter((key) => key !== option.key)
-                              : option.key
-                          )
-                        }
-                      />
-                      <label id={'practice-label-' + option.key} htmlFor={'practice-choice-' + option.key}>
-                        {option.key}
-                      </label>
-                      <div className="practice-choice-text" id={'practice-text-' + option.key}>
-                        <MathText text={option.text} expression />
-                        <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
+                        ? ' selected'
+                        : '';
+                    return (
+                      <div
+                        onClick={(e) => {
+                          if (!e.target.closest('input,label,button,a'))
+                            e.currentTarget.querySelector('input').click();
+                        }}
+                        className={'practice-choice' + style}
+                        key={option.key}
+                      >
+                        <input
+                          id={'practice-choice-' + option.key}
+                          aria-labelledby={'practice-label-' + option.key + ' practice-text-' + option.key}
+                          type={multiple ? 'checkbox' : 'radio'}
+                          name="practice-answer"
+                          checked={checked}
+                          onChange={(event) =>
+                            setAnswer(
+                              multiple
+                                ? event.target.checked
+                                  ? [...selected, option.key]
+                                  : selected.filter((key) => key !== option.key)
+                                : option.key
+                            )
+                          }
+                        />
+                        <label id={'practice-label-' + option.key} htmlFor={'practice-choice-' + option.key}>
+                          {option.key}
+                        </label>
+                        <div
+                          className={question.content?.paperImage ? 'sr-only' : 'practice-choice-text'}
+                          id={'practice-text-' + option.key}
+                        >
+                          <MathText text={option.text} expression />
+                          <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
+                        </div>
+                        {result && (isOfficial || checked) && (
+                          <span className="meta">{isOfficial ? keyLabel(question) : 'Your selection'}</span>
+                        )}
                       </div>
-                      {result && (isOfficial || checked) && (
-                        <span className="meta">{isOfficial ? keyLabel(question) : 'Your selection'}</span>
-                      )}
-                    </div>
-                  );
-                })
+                    );
+                  })
+                )}
+              </fieldset>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
               )}
-            </fieldset>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            {!result && (
-              <div className="actions">
-                <button className="btn btn-primary" disabled={!hasAnswer || checking}>
-                  {checking ? 'Checking…' : 'Check Answer'}
-                </button>
-              </div>
-            )}
-          </form>
+              {!result && (
+                <div className="actions">
+                  <button className="btn btn-primary" disabled={!hasAnswer || checking}>
+                    {checking ? 'Checking…' : 'Check Answer'}
+                  </button>
+                </div>
+              )}
+            </form>
+          )}
 
           {result && (
             <div className={'practice-feedback ' + (result.is_correct ? 'correct' : 'incorrect')}>

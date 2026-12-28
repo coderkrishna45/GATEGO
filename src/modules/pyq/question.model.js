@@ -3,6 +3,7 @@ const mongoose  = require('mongoose');
 const QuestionSchema = new mongoose.Schema({
     content:{
         text:String,
+        paperImage:Boolean,
         image_url:[{type:String}],
         image_urls:{ type: [String], default: undefined }
     },

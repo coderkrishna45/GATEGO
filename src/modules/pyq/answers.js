@@ -1,6 +1,6 @@
 const { z } = require('zod');
 
-const correctAnswerSchema = z.union([
+const singleAnswer = z.union([
   z.string().trim().min(1).max(80),
   z.number().finite(),
   z.array(z.string().trim().min(1).max(20)).min(1).max(10),
@@ -8,6 +8,11 @@ const correctAnswerSchema = z.union([
     min: z.number().finite(),
     max: z.number().finite(),
   }),
+]);
+
+const correctAnswerSchema = z.union([
+  singleAnswer,
+  z.object({ alternatives: z.array(singleAnswer).min(2).max(10) }),
 ]);
 
 function defaultNegativeMarking(questionType, marks) {
@@ -32,6 +37,9 @@ function cleanOptions(options) {
 }
 
 function normalizeAnswer(questionType, options, correct) {
+  if (correct?.alternatives) {
+    return { alternatives: correct.alternatives.map((answer) => normalizeAnswer(questionType, options, answer)) };
+  }
   const keys = new Set(options.map((option) => option.key));
 
   if (questionType === 'MCQ') {
@@ -122,6 +130,7 @@ function prepareQuestion(input) {
     paperSet,
     content: {
       text,
+      ...(input.content?.paperImage && { paperImage: true }),
       image_urls: input.content?.image_urls ?? input.content?.image_url ?? [],
       image_url: input.content?.image_urls ?? input.content?.image_url ?? [],
     },
@@ -146,6 +155,7 @@ function prepareQuestion(input) {
 }
 
 function inferQuestionType(options, correct) {
+  if (correct?.alternatives) return inferQuestionType(options, correct.alternatives[0]);
   if (correct && typeof correct === 'object' && !Array.isArray(correct)) return 'NAT';
   const keys = new Set(cleanOptions(options).map((option) => option.key));
   const list = Array.isArray(correct) ? correct : [correct];

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import MathText from './MathText';
 import Dialog from './Dialog';
 import { figureUrl } from '../lib/api';
 
@@ -34,6 +35,34 @@ export function FigureImages({ content, url, alt = 'Question figure' }) {
           </div>
         </Dialog>
       )}
+    </>
+  );
+}
+
+// The original paper preserves formula layout, code indentation and diagram choices.
+export function QuestionPrompt({ question, className }) {
+  const { content, figureAlt } = question;
+  if (content?.paperImage && questionFigures(content).length) {
+    return (
+      <div className="paper-prompt">
+        <FigureImages content={content} alt={figureAlt || 'Original question and choices'} />
+        <details>
+          <summary>Extracted text</summary>
+          <p className="meta">Check symbols and formatting against the original above.</p>
+          <p>{content.text}</p>
+          {question.options?.map((option) => (
+            <p key={option.key}>
+              {option.key} · {option.text}
+            </p>
+          ))}
+        </details>
+      </div>
+    );
+  }
+  return (
+    <>
+      <MathText className={className} text={content?.text} />
+      <FigureImages content={content} alt={figureAlt} />
     </>
   );
 }

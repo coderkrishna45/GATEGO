@@ -233,6 +233,19 @@ function BankQuestions({ query, taxonomy, setFilter, setPage, reset }) {
             </select>
           </label>
           <label className="field">
+            Paper
+            <select
+              value={query.get('paperSet') || ''}
+              onChange={(event) => setFilter('paperSet', event.target.value)}
+            >
+              <option value="">All questions</option>
+              <option value="OFFICIAL">All official papers</option>
+              <option value="CS">CS · Single session</option>
+              <option value="CS1">CS1</option>
+              <option value="CS2">CS2</option>
+            </select>
+          </label>
+          <label className="field">
             Year
             <select
               value={query.get('year') || ''}

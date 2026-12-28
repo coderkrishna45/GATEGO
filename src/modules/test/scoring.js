@@ -42,6 +42,14 @@ function judge(question, selected) {
     return { attempted: false, isCorrect: false, normalized: null };
   }
 
+  // Each alternative is a complete key. Never combine distinct ranges or option sets.
+  if (question.correct_ans?.alternatives) {
+    const results = question.correct_ans.alternatives.map((correct_ans) =>
+      judge({ question_type: question.question_type, correct_ans }, selected)
+    );
+    return results.find((result) => result.isCorrect) || results[0];
+  }
+
   if (question.question_type === 'MCQ') {
     const correct = Array.isArray(question.correct_ans) ? question.correct_ans[0] : question.correct_ans;
     const normalized = Array.isArray(selected) ? selected.join(',') : String(selected).trim();

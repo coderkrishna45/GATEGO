@@ -5,7 +5,7 @@ import { PageHeading } from './Desk';
 import { api } from '../lib/api';
 import { useAuth } from './Auth';
 import MathText from './MathText';
-import { FigureImages } from './FigureImages';
+import { FigureImages, QuestionPrompt } from './FigureImages';
 import {
   keyLabel,
   formatClock,
@@ -17,6 +17,7 @@ import {
 } from '../lib/format';
 
 function answerLabel(answer) {
+  if (answer?.alternatives) return answer.alternatives.map(answerLabel).join(' or ');
   if (answer === null || answer === undefined) return 'Unanswered';
   if (Array.isArray(answer)) return answer.join(', ');
   if (typeof answer === 'object') return `${answer.min} to ${answer.max}`;
@@ -61,7 +62,7 @@ function Replay({ test }) {
             {formatMarks(event.delta)} marks from this edit
           </span>
         )}
-        <MathText text={question.content.text} />
+        <QuestionPrompt question={question} />
         <p>Saved answers so far · {changes.map((e) => answerLabel(e.selected)).join(' → ') || 'None'}</p>
       </div>
       {test.eventsTruncated && <p>Showing only the last 2,000 events.</p>}
@@ -297,7 +298,7 @@ export default function Result() {
                 : status === filter.toLowerCase())
           )
             return null;
-          const correct = [question.correct_ans].flat();
+          const correct = (question.correct_ans?.alternatives || [question.correct_ans]).flat();
           const selected = [question.selected].flat();
           return (
             <details id={'question-' + question.id} key={question.id} className={`review ${status}`}>
@@ -312,24 +313,24 @@ export default function Result() {
                 <span className="pill">{status}</span>
                 <span className="pill">{formatMarks(question.marksAwarded)} marks</span>
               </div>
-              <MathText className="question-text" text={question.content.text} />
-              <FigureImages content={question.content} alt={question.figureAlt} />
+              <QuestionPrompt question={question} className="question-text" />
               {!question.generatedCase && (question.updatedSinceAttempt || question.unavailable) && (
                 <p className="banner">
                   This question has {question.unavailable ? 'left the bank' : 'changed since this attempt'}.
                   This result and timed retries keep the original version.
                 </p>
               )}
-              {question.options.map((option) => (
-                <div
-                  key={option.key}
-                  className={`review-option ${correct.includes(option.key) ? 'right' : selected.includes(option.key) ? 'miss' : ''}`}
-                >
-                  <strong>{option.key}</strong>
-                  <MathText text={option.text} expression />
-                  <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
-                </div>
-              ))}
+              {!question.content?.paperImage &&
+                question.options.map((option) => (
+                  <div
+                    key={option.key}
+                    className={`review-option ${correct.includes(option.key) ? 'right' : selected.includes(option.key) ? 'miss' : ''}`}
+                  >
+                    <strong>{option.key}</strong>
+                    <MathText text={option.text} expression />
+                    <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />
+                  </div>
+                ))}
               <div className="meta section-gap">
                 Your answer <b>{answerLabel(question.selected)}</b> · {keyLabel(question)}{' '}
                 <b>{answerLabel(question.correct_ans)}</b>

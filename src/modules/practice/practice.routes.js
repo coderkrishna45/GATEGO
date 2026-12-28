@@ -9,13 +9,14 @@ const { getTopics } = require('../analytics/topic-progress');
 const { fail } = require('../../utils/http');
 
 const router = express.Router();
-const published = { status: 'PUBLISHED', awardAll: { $ne: true } };
+const published = { status: 'PUBLISHED' };
 const order = { year: -1, _id: 1 };
 const publicFields =
-  'updatedAt hint figureAlt skillId content options question_type marks negative_marking year paper paperSet section questionNumber taxonomy origin';
+  'awardAll updatedAt hint figureAlt skillId content options question_type marks negative_marking year paper paperSet section questionNumber taxonomy origin';
 const filterText = z.string().trim().min(1).max(120).optional();
 const filters = z.object({
   search: filterText,
+  paperSet: z.enum(['OFFICIAL', 'CS', 'CS1', 'CS2']).optional(),
   skillId: filterText,
   subject: filterText,
   chapter: filterText,
@@ -94,12 +95,18 @@ function matchQuestions(query, progress, saved) {
       ];
     }
   }
+  if (query.paperSet) {
+    filter.origin = 'PYQ';
+    filter.paper = 'CS';
+    filter.paperSet = query.paperSet === 'OFFICIAL' ? { $exists: true } : query.paperSet;
+  }
   if (query.year) filter.year = query.year;
   if (query.question_type) filter.question_type = query.question_type;
   if (query.status === 'SAVED') filter._id = { $in: saved };
   else if (query.status !== 'ALL') {
     const state = { UNSOLVED: 'UNSOLVED', SOLVED: 'CORRECT', INCORRECT: 'INCORRECT' }[query.status];
     const unsolved = state === 'UNSOLVED';
+    if (unsolved) filter.awardAll = { $ne: true };
     const ids = progress
       .filter((record) => {
         const current = viewProgress(record).state;
@@ -130,6 +137,7 @@ function present(question, record) {
   return {
     id: String(_id),
     version: question.updatedAt,
+    awardAll: question.awardAll,
     hint: question.hint,
     figureAlt: question.figureAlt,
     skillId: question.skillId,
@@ -156,7 +164,7 @@ router.get('/questions', async (req, res) => {
   const filter = matchQuestions(query, progress, saved);
   const [questions, total] = await Promise.all([
     Question.find(filter)
-      .select('content.text question_type marks year paper paperSet section questionNumber taxonomy origin')
+      .select('awardAll content.text question_type marks year paper paperSet section questionNumber taxonomy origin')
       .sort(order)
       .skip((query.page - 1) * query.limit)
       .limit(query.limit)
@@ -257,7 +265,7 @@ router.post('/questions/:id/check', async (req, res) => {
     assisted,
     version,
   } = submission.parse(req.body);
-  const question = await Question.findOne({ ...published, _id: req.params.id })
+  const question = await Question.findOne({ ...published, _id: req.params.id, awardAll: { $ne: true } })
     .select(
       'question_type options.key marks negative_marking correct_ans explanation notes skillId commonError updatedAt'
     )

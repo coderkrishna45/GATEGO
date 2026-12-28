@@ -107,3 +107,17 @@ test('score subtracts negative marks only for attempted wrong MCQs', () => {
   assert.equal(scheduling.wrong, 1);
   assert.equal(scheduling.accuracy, 50);
 });
+
+test('alternate official keys accept only whole solutions, including disjoint numeric ranges', () => {
+  for (const [question_type, alternatives, valid, invalid] of [
+    ['MCQ', ['C', 'D'], ['C', 'D'], ['B']],
+    ['MSQ', [['A', 'C', 'D'], ['C', 'D']], [['D', 'C'], ['A', 'C', 'D']], [['C'], ['A', 'D']]],
+    ['NAT', [2, 4], [2, '4.0'], [3]],
+    ['NAT', [{ min: 819, max: 820 }, 205], ['819.5', 205], [206, 818]],
+  ]) {
+    const q = { question_type, correct_ans: { alternatives }, marks: 2, negative_marking: 2 / 3 };
+    for (const answer of valid) assert.equal(gradeAnswer(q, answer).marksAwarded, 2);
+    for (const answer of invalid) assert.equal(judge(q, answer).isCorrect, false);
+    assert.equal(gradeAnswer(q, '').attempted, false);
+  }
+});

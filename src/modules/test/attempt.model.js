@@ -5,6 +5,7 @@ const QuestionSnapshotSchema = new mongoose.Schema({
   order: Number,
   content: {
     text: String,
+    paperImage: Boolean,
     image_url: [String],
     image_urls: { type: [String], default: undefined },
   },

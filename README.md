@@ -41,6 +41,25 @@ npm run dev
 
 In a second terminal, run `npm run web` and open the URL Vite prints. The dev proxy points to `http://127.0.0.1:5000`. Set `GATEGO_API_PROXY` in `web/.env.local` if your API uses a different port.
 
+## Official GATE CS papers
+
+The [source manifest](src/seed/gate-cs/papers.json) covers 975 questions across all 15 sessions from 2017 through 2026. Each session contains 10 General Aptitude and 55 CS questions for 100 marks. The two-session years are 2017, 2021, 2024, 2025 and 2026.
+
+Use **Practice → Paper → All official papers**, then choose a year or session. The zoomable original shows the complete wording and choices. The extracted text supports search and can contain OCR or formula errors. Topic and difficulty labels are study aids. New entries default to Medium. Two questions marked MTA are available for reading and receive automatic credit in paper replay. They do not count toward practice accuracy or the unsolved queue.
+
+To load a fresh database or complete a partial import, run the following from the project root with `MONGO_URI` configured.
+
+```sh
+npm run bank:official
+npm run bank:official -- --apply
+```
+
+The first command previews changes. Add `--target` to use `TARGET_MONGO_URI` instead. Applying inserts missing records and updates unreviewed imports with matching source keys, saving prior versions and keeping IDs. Reviewed or edited records stay intact. The loader checks the saved papers against the keys. It uses the included data files and hosted image URLs. No model calls or PDF uploads are needed. The disposable demo and sample seed remain separate.
+
+The papers and keys come from the [official archive](https://gate2026.iitg.ac.in/download.html) and [2026 master papers](https://gate2026.iitg.ac.in/QPs-answer-keys.html). The archive includes keys within the older PDFs. The 2017 CS1 archive file had a damaged PDF header. The original question images and the two key pages were recovered from the intact page objects. The manifest records the original file hashes. The 2019 and 2021 key tables were transcribed from scans.
+
+The bank uses unique positions 1–65 with GA first. In 2017 the printed CS questions ran from 1–55 followed by GA 56–65. In 2018–2021 CS numbering restarted at 1. Labels and replay account for these differences. The archived key row preserves the printed number. Run `node --test tests/official.test.js` to check completeness, marks, key mappings, alternative answers and full-score submissions.
+
 ## Question bank
 
 - Press `/` or `Ctrl/⌘ K` outside a test to find labs, pages and questions. Use the arrow keys and Enter to open a result. The theme button cycles through light, dark and warm, and remembers the choice on this device.

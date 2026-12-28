@@ -3,14 +3,13 @@ const Question = require('../pyq/question.model');
 const { Outcome } = require('../learning/models');
 const { matchUnit } = require('./generator');
 const { round2 } = require('../test/scoring');
-const label = (value) =>
-  value == null
-    ? 'Skipped'
-    : Array.isArray(value)
-      ? value.join(', ')
-      : typeof value === 'object'
-        ? value.min + ' to ' + value.max
-        : String(value);
+function label(value) {
+  if (value == null) return 'Skipped';
+  if (value.alternatives) return value.alternatives.map(label).join(' or ');
+  if (Array.isArray(value)) return value.join(', ');
+  if (typeof value === 'object') return value.min + ' to ' + value.max;
+  return String(value);
+}
 function issue(q, answer, kind, at, link, tag) {
   return {
     kind,

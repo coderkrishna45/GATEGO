@@ -32,7 +32,8 @@
     "demo": "node tests/server.js --demo",
     "benchmark": "node scripts/benchmark.js",
     "pilot": "node scripts/pilot.js",
-    "measure": "node scripts/measure.js"
+    "measure": "node scripts/measure.js",
+    "bank:official": "node src/seed/official.js"
   },
   "keywords": [],
   "author": "",

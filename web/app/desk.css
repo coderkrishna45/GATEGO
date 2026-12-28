@@ -13,8 +13,6 @@
 .nav,
 .tabs :is(a, button),
 .page-heading,
-.date,
-.glass-action,
 .mountain a {
   display: flex;
   align-items: center;
@@ -208,32 +206,13 @@
   font-weight: 630;
   font-size: 12px;
 }
-.welcome,
 .mountain {
   color: white;
-  padding: 31px clamp(28px, 3vw, 46px);
-  border-radius: 25px;
-  background:
-    linear-gradient(90deg, #101a16b8, #141c175e 38%, transparent 72%),
-    url(../assets/lookout.webp) 72% 46% / cover,
-    #20281f;
   box-shadow:
     var(--shadow),
     inset 0 0 0 1px #0001;
   text-shadow: 0 2px 14px #12171342;
 }
-.date {
-  color: #ffefd9;
-  font-weight: 500;
-}
-.welcome h1 {
-  font-size: clamp(38px, 3.6vw, 49px);
-  letter-spacing: -0.04em;
-  font-weight: 620;
-  color: white;
-  margin: 8px 0 10px;
-}
-.welcome p,
 .mountain p {
   color: #fffdf7;
   font-size: 14px;
@@ -241,7 +220,6 @@
   margin: 0;
   max-width: 57ch;
 }
-.glass-action,
 .mountain a {
   width: fit-content;
   border-radius: 40px;
@@ -256,54 +234,7 @@
     inset 0 1px #ffffff22,
     0 3px 10px #15130725;
 }
-.glass-action:hover {
-  background-color: #fff2;
-}
-.apps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-.apps a {
-  display: flex;
-  align-items: center;
-  gap: clamp(10px, 1.05vw, 14px);
-  padding: 20px clamp(12px, 1.4vw, 18px);
-  background:
-    radial-gradient(ellipse at 0 100%, color-mix(in srgb, var(--tint) 8%, transparent), transparent 68%),
-    var(--card);
-  border: 1px solid var(--edge);
-  border-radius: 20px;
-  box-shadow: var(--shadow);
-  transition:
-    transform 0.22s,
-    box-shadow 0.22s;
-  text-decoration: none;
-}
-.apps img {
-  width: clamp(46px, 4.3vw, 60px);
-  filter: drop-shadow(0 4px 5px color-mix(in srgb, var(--tint) 19%, transparent));
-}
-.apps h2 {
-  margin: 0 0 5px;
-  font-size: clamp(16px, 1.46vw, 20px);
-  letter-spacing: -0.03em;
-}
-.apps small {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 440;
-}
-.apps svg {
-  margin-left: auto;
-  color: var(--muted);
-}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .apps a:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 32px color-mix(in srgb, var(--tint) 18%, transparent);
-  }
   .btn:active,
   .tabs a:active,
   .tabs button:active {
@@ -464,8 +395,7 @@
     width: 38px;
     padding: 0;
   }
-  .nav ~ .search-global :is(span, kbd),
-  .apps svg {
+  .nav ~ .search-global :is(span, kbd) {
     display: none;
   }
   .bar-inner,
@@ -490,16 +420,6 @@
   }
   .nav a {
     flex: 1 0 auto;
-  }
-  .apps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .apps a {
-    padding: 14px;
-  }
-  .apps img {
-    width: 46px;
   }
   .lab-tabs a {
     font-size: 13px;
@@ -531,14 +451,6 @@
   .search-global :is(span, kbd),
   .browse svg {
     display: none;
-  }
-  .welcome {
-    background-image:
-      linear-gradient(90deg, #101810de, #171b1499 52%, #1418111c 90%), url(../assets/lookout.webp);
-    padding: 25px;
-  }
-  .welcome p {
-    max-width: 36ch;
   }
   .account {
     gap: 9px;
@@ -590,42 +502,6 @@
   .account .btn {
     padding: 7px 9px;
     font-size: 12px;
-  }
-  .welcome {
-    padding: 22px 18px;
-    border-radius: 19px;
-    background-position: 81% 50%;
-  }
-  .welcome h1 {
-    font-size: clamp(24px, 7.2vw, 35px);
-  }
-  .date,
-  .welcome p,
-  .glass-action {
-    font-size: 13px;
-  }
-  .glass-action {
-    margin-top: 16px;
-    padding: 8px 14px;
-  }
-  .apps {
-    gap: 9px;
-  }
-  .apps a {
-    padding: 13px 8px;
-    gap: 7px;
-    border-radius: 15px;
-  }
-  .apps img {
-    width: clamp(30px, 9vw, 42px);
-  }
-  .apps h2 {
-    font-size: clamp(13px, 3.7vw, 16px);
-    margin-bottom: 3px;
-  }
-  .apps small {
-    font-size: 11px;
-    line-height: 1.3;
   }
   .lab-grid .meta,
   .schedule th {
@@ -683,12 +559,6 @@
   }
 }
 @media (max-width: 365px) {
-  .apps img {
-    width: 26px;
-  }
-  .apps small {
-    font-size: 10.5px;
-  }
   .bar-inner:has(.avatar) .brand {
     font-size: 16px;
   }
@@ -887,35 +757,6 @@
 }
 .concept[open] > summary {
   color: var(--accent);
-}
-.auth-page {
-  max-width: 460px;
-  padding-top: clamp(30px, 8vh, 90px);
-}
-.auth-page form {
-  --pad: clamp(20px, 3vw, 32px);
-  padding: var(--pad);
-  overflow: hidden;
-}
-.auth-cover {
-  background:
-    linear-gradient(90deg, #102218dc, #10221836),
-    url(../assets/twilight.webp) center / cover;
-  padding: 52px var(--pad) 24px;
-  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 6px;
-  color: white;
-}
-.auth-cover h1 {
-  color: white;
-  margin: 0;
-  font-size: 32px;
-}
-.auth-cover p {
-  margin: 6px 0 0;
-}
-.auth-page a {
-  text-align: center;
-  font-size: 14px;
 }
 .samples {
   max-width: 930px;
@@ -1382,17 +1223,5 @@
   }
   .activity-plot button {
     min-width: 38px;
-  }
-}
-
-.apps .sign-in-caption {
-  display: none;
-}
-@media (max-width: 1260px) {
-  .apps .locked-caption {
-    display: none;
-  }
-  .apps .sign-in-caption {
-    display: block;
   }
 }

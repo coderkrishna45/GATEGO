@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react';
+import ValleyScene from './ValleyScene';
 import { api, SESSION_KEY } from '../lib/api';
 
 const AuthContext = createContext(null);
@@ -95,18 +97,29 @@ export function RequireAuth({ children, admin }) {
 }
 
 export function AuthPage({ register = false, recover = false }) {
-  const { user, signIn, loading } = useAuth();
-  const { state } = useLocation();
+  const { user, loading } = useAuth();
+  const { state, pathname } = useLocation();
+  if (loading) return <main className="wrap">Loading session…</main>;
+  if (user) return <Navigate to={state?.from || '/'} state={{ saveLab: state?.saveLab }} replace />;
+
+  return (
+    <main className="auth-page">
+      <AuthForm key={pathname} state={state} register={register} recover={recover} />
+      <ValleyScene />
+    </main>
+  );
+}
+
+function AuthForm({ state, register, recover }) {
+  const { signIn } = useAuth();
   const destination = {
     '/mock': 'build a timed mock test',
     '/analytics': 'view your progress',
     '/practice': 'open the full question bank',
   }[state?.from?.split('?')[0]];
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (loading) return <main className="wrap">Loading session…</main>;
-  if (user) return <Navigate to={state?.from || '/'} state={{ saveLab: state?.saveLab }} replace />;
-
   async function submit(event) {
     event.preventDefault();
     setError('');
@@ -121,60 +134,85 @@ export function AuthPage({ register = false, recover = false }) {
   }
 
   return (
-    <main className="wrap auth-page">
-      <form className="card stack" onSubmit={submit}>
-        <div className="auth-cover">
-          <h1>{recover ? 'Reset password' : register ? 'Create an account' : 'Sign in'}</h1>
-          {destination && !recover && (
-            <p>
-              {register ? 'Create your account' : 'Sign in'} to {destination}.
-            </p>
+    <form className="card stack" onSubmit={submit}>
+      <div className="auth-heading">
+        <h1>{recover ? 'Reset password' : register ? 'Create an account' : 'Welcome back'}</h1>
+        <p>
+          {recover
+            ? 'Use the backup code generated in your profile.'
+            : destination
+              ? (register ? 'Create your account' : 'Sign in') + ' to ' + destination + '.'
+              : register
+                ? 'Save your progress and plan your GATE CS practice.'
+                : 'Sign in to your GATE CS study desk.'}
+        </p>
+      </div>
+      {register && (
+        <label className="field">
+          Name
+          <span className="auth-input">
+            <UserRound size={18} />
+            <input name="name" placeholder="Your name" autoComplete="name" maxLength="100" required />
+          </span>
+        </label>
+      )}
+      <label className="field">
+        Email
+        <span className="auth-input">
+          <Mail size={18} />
+          <input name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
+        </span>
+      </label>
+      {recover && (
+        <label className="field">
+          Single-use recovery code
+          <input name="code" required />
+        </label>
+      )}
+      <div className="field">
+        <div className="split">
+          <label htmlFor="password">{recover ? 'New password' : 'Password'}</label>
+          {!recover && !register && (
+            <Link to="/recover" state={state}>
+              Forgot password?
+            </Link>
           )}
         </div>
-        {register && (
-          <label className="field">
-            Name
-            <input name="name" autoComplete="name" maxLength="100" required />
-          </label>
-        )}
-        <label className="field">
-          Email
-          <input name="email" type="email" autoComplete="email" required />
-        </label>
-        {recover && (
-          <label className="field">
-            Single-use recovery code
-            <input name="code" required />
-            <span>Use the backup code generated in your profile.</span>
-          </label>
-        )}
-        <label className="field">
-          {recover ? 'New password' : 'Password'}
+        <div className="auth-input">
+          <LockKeyhole size={18} />
           <input
+            id="password"
             name="password"
-            type="password"
+            type={visible ? 'text' : 'password'}
+            placeholder={register || recover ? 'At least 8 characters' : 'Enter your password'}
             autoComplete={register || recover ? 'new-password' : 'current-password'}
             minLength="8"
             required
           />
-        </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="btn btn-primary" disabled={busy}>
-          {recover ? 'Set new password' : register ? 'Create account' : 'Sign in'}
-        </button>
-        {!recover && !register && (
-          <Link to="/recover" state={state}>
-            Forgot password?
-          </Link>
-        )}
+          <button
+            type="button"
+            aria-label={visible ? 'Hide password' : 'Show password'}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="btn btn-primary" disabled={busy}>
+        {recover ? 'Set new password' : register ? 'Create account' : 'Sign in'}
+        <ArrowRight size={18} />
+      </button>
+      <p className="auth-switch">
+        {register || recover ? 'Already registered? ' : 'New to GATEGO? '}
         <Link to={register || recover ? '/login' : '/register'} state={state}>
-          {register || recover ? 'Already registered? Sign in' : 'New to GATEGO? Create an account'}
+          {register || recover ? 'Sign in' : 'Create an account'}
         </Link>
-      </form>
-    </main>
+      </p>
+    </form>
   );
 }

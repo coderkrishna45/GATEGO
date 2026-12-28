@@ -1,24 +1,17 @@
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  CalendarDays,
-  ChevronRight,
-  LockKeyhole,
-  MessagesSquare,
-  NotebookPen,
-  Timer,
-} from 'lucide-react';
+import { ArrowRight, CalendarDays, Sun, LockKeyhole, MessagesSquare, NotebookPen, Timer } from 'lucide-react';
 import { formatPercent } from '../lib/format';
-import practice from '../assets/practice.svg';
-import labs from '../assets/labs.svg';
-import mock from '../assets/mock.svg';
-import progress from '../assets/progress.svg';
+import ValleyScene from './ValleyScene';
+import practice from '../assets/books.webp';
+import labs from '../assets/flask.webp';
+import mock from '../assets/watch.webp';
+import progress from '../assets/plant.webp';
 
 const apps = [
-  [practice, 'Question bank', '/practice', '3 sample questions', '#346dff'],
-  [labs, 'Concept labs', '/lab', '5 interactive labs', '#8c54fa'],
-  [mock, 'Mock tests', '/mock', 'Timed practice', '#08ac8d'],
-  [progress, 'Progress', '/analytics', 'Accuracy & review', '#ff832f'],
+  [practice, 'Question bank', '/practice', '3 sample questions'],
+  [labs, 'Concept labs', '/lab', '5 interactive labs'],
+  [mock, 'Mock tests', '/mock', 'Timed practice'],
+  [progress, 'Progress', '/analytics', 'Accuracy & review'],
 ];
 
 export function PageHeading({ index, children, subtitle }) {
@@ -48,22 +41,67 @@ export default function Desk({ user, data }) {
   ];
   return (
     <>
-      <section className="welcome">
-        <div className="date">
-          <CalendarDays size={16} />
-          {date}
+      <section className="desk-hero">
+        <div className="desk-intro">
+          <div className="desk-date">
+            <Sun size={21} />
+            {date}
+          </div>
+          <h1>
+            {user ? (
+              <>
+                Welcome, <br />
+                {user.name.split(' ')[0]}
+              </>
+            ) : (
+              <>
+                GATE CS <br />
+                study desk
+              </>
+            )}
+          </h1>
+          <p>
+            {user
+              ? 'Pick up your GATE CS study plan or warm up with a few practice questions.'
+              : 'Practice past questions, explore concepts in labs, and prepare for GATE at your own pace.'}
+          </p>
+          <div className="desk-actions">
+            <Link
+              className="btn btn-primary"
+              to={running ? '/test/' + running._id : user ? '/study' : '/samples'}
+            >
+              {running ? 'Resume test' : user ? 'Open study plan' : 'Try sample questions'}
+              <ArrowRight size={18} />
+            </Link>
+            <Link className="btn" to={user ? '/practice' : '/register'}>
+              {user ? 'Practice' : 'Create account'}
+            </Link>
+          </div>
         </div>
-        <h1>{user ? 'Welcome, ' + user.name.split(' ')[0] : 'GATE CS study desk'}</h1>
-        <p>
-          {user
-            ? 'GATE CS · Your study plan, revision and practice'
-            : 'Plan your week, test ideas in labs and explain your reasoning to an AI examiner.'}
-        </p>
-        <Link className="glass-action" to={running ? '/test/' + running._id : user ? '/study' : '/samples'}>
-          {running ? 'Resume test' : user ? 'Open study plan' : 'Try sample questions'}{' '}
-          <ArrowRight size={16} />
-        </Link>
+        <ValleyScene />
       </section>
+      <nav aria-label="Study tools" className="study-tools">
+        <h2 className="desk-heading">Study tools</h2>
+        <div className="tool-cards">
+          {apps.map(([icon, title, path, caption], i) => {
+            const locked = !user && i > 1;
+            return (
+              <Link
+                key={path}
+                to={!user && i === 0 ? '/samples' : path}
+                title={locked ? 'Sign in for ' + title : title}
+              >
+                <img src={icon} alt="" />
+                <div>
+                  <h3>{title}</h3>
+                  <small>{captions?.[i] || caption}</small>
+                </div>
+                {locked ? <LockKeyhole size={16} aria-label="Sign in required" /> : <ArrowRight size={18} />}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
       <div className="study-shortcuts">
         <Link to={user ? '/study' : '/register'}>
           <CalendarDays size={19} /> {user ? 'This week' : 'Build my study plan'}
@@ -81,27 +119,6 @@ export default function Desk({ user, data }) {
           Generated sprint
         </Link>
       </div>
-      <nav aria-label="Study tools" className="apps">
-        {apps.map(([icon, title, path, caption, color], i) => {
-          const locked = !user && i > 1;
-          return (
-            <Link
-              key={path}
-              style={{ '--tint': color }}
-              to={!user && i === 0 ? '/samples' : path}
-              title={locked ? 'Sign in for ' + title : title}
-            >
-              <img src={icon} alt="" />
-              <div>
-                <h2>{title}</h2>
-                <small className={locked ? 'locked-caption' : undefined}>{captions?.[i] || caption}</small>
-                {locked && <small className="sign-in-caption">Sign in to open</small>}
-              </div>
-              {locked ? <LockKeyhole size={15} aria-label="Sign in required" /> : <ChevronRight size={17} />}
-            </Link>
-          );
-        })}
-      </nav>
     </>
   );
 }

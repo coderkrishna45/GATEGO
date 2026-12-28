@@ -461,3 +461,13 @@ th {
     font-size: 1.22rem;
   }
 }
+
+.paper-prompt { min-width: 0; margin-block: 1rem; overflow-wrap: anywhere; }
+.paper-prompt .figure-zoom { width: min(100%, 760px); }
+.paper-prompt .question-image { width: 100%; max-height: none; border-radius: 6px; }
+.paper-prompt summary { cursor: pointer; }
+.paper-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr));
+}
+.paper-choices .choice, .paper-choices .practice-choice { justify-content: center; }

@@ -3,7 +3,7 @@ import { Calculator as CalculatorIcon, Flag, Timer } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import MathText from './MathText';
-import { FigureImages } from './FigureImages';
+import { FigureImages, QuestionPrompt } from './FigureImages';
 import { formatClock, formatMarks, isAnswered, sourceLabel } from '../lib/format';
 
 import { useAuth } from './Auth';
@@ -309,8 +309,7 @@ export default function TestRunner({ id }) {
                 : 'Time is up. Reconnect to see the result.'}
             </p>
           )}
-          <MathText className="prompt" text={question.content?.text} />
-          <FigureImages content={question.content} alt={question.figureAlt} />
+          <QuestionPrompt question={question} className="prompt" />
 
           {question.question_type === 'NAT' ? (
             <div className="field">
@@ -326,7 +325,7 @@ export default function TestRunner({ id }) {
               />
             </div>
           ) : (
-            <div className="choices">
+            <div className={question.content?.paperImage ? 'choices paper-choices' : 'choices'}>
               {question.options.map((option) => {
                 const active =
                   question.question_type === 'MSQ'
@@ -360,7 +359,10 @@ export default function TestRunner({ id }) {
                       }}
                     />
                     <span className="key">{option.key}</span>
-                    <div id={'choice-' + option.key} className="choice-body">
+                    <div
+                      id={'choice-' + option.key}
+                      className={question.content?.paperImage ? 'sr-only' : 'choice-body'}
+                    >
                       <span className="sr-only">Option {option.key}</span>
                       <MathText text={option.text} expression />
                       <FigureImages url={option.image_url} alt={'Option ' + option.key + ' figure'} />

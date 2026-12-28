@@ -218,7 +218,9 @@ async function pickQuestions(parsed, userId) {
     ).filter((q) => paperId(q) === parsed.paperId);
     const issues = paperIssues(rows);
     if (issues.length) throw fail(422, issues.join('. '));
-    return { picked: rows, available: rows.length };
+    // The 2017 master papers printed the 55 CS questions before GA.
+    const picked = rows[0].year === 2017 ? rows.slice(10).concat(rows.slice(0, 10)) : rows;
+    return { picked, available: rows.length };
   }
   if (parsed.mode.endsWith('_RETRY')) {
     const source = await Attempt.findOne({ _id: parsed.sourceAttemptId, userId, status: 'SUBMITTED' });

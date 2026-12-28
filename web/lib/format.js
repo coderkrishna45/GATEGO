@@ -37,7 +37,13 @@ export function sourceLabel(question) {
   const paper = question?.paper ? ` ${question.paper}` : '';
   const year = question?.year ? ` ${question.year}` : '';
   const session = question?.paperSet ? ` · ${question.paperSet}` : '';
-  const original = question?.questionNumber ? ` · ${question.section || ''} Q${question.questionNumber}` : '';
+  let number = question?.questionNumber;
+  // Old master papers either put GA last or restarted numbering at CS 1.
+  if (question?.origin === 'PYQ' && question.paper === 'CS' && number) {
+    if (question.year === 2017) number = question.section === 'GA' ? number + 55 : number - 10;
+    else if (question.year >= 2018 && question.year <= 2021 && question.section === 'CS') number -= 10;
+  }
+  const original = number ? ` · ${question.section || ''} Q${number}` : '';
   return `GATE${paper}${year}${session}${original}`.trim();
 }
 

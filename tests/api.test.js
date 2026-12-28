@@ -275,7 +275,13 @@ test('integration with disposable MongoDB', { skip: !process.env.TEST_MONGO_URI 
           awardAll: i === 0,
         };
       });
-      await Question.insertMany(spec);
+      const [credited] = await Question.insertMany(spec);
+      const listed = await call('practice/questions?year=2026&paperSet=OFFICIAL', u);
+      assert.equal(listed.total, 65);
+      assert.equal((await call('practice/questions?year=2026&paperSet=OFFICIAL&status=UNSOLVED', u)).total, 64);
+      const url = 'practice/questions/' + credited.id;
+      assert.equal((await call(url, u)).awardAll, true);
+      await call(url + '/check', u, { user_answer: 1, time_taken_seconds: 1 }, 'POST', 404);
       const paper = { mode: 'PAPER', paperId: '2026 / SYNTHETIC' };
       const preview = await call('tests/preview', u, paper);
       assert.equal(preview.marks, 100);

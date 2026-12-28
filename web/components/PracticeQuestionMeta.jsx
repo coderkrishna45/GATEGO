@@ -10,7 +10,7 @@ export default function PracticeQuestionMeta({ question }) {
       <span className="pill">{question.question_type}</span>
       <span className="pill">{question.marks} {question.marks === 1 ? 'mark' : 'marks'}</span>
       {question.taxonomy?.difficulty && <span className="pill">{question.taxonomy.difficulty}</span>}
-      <span className={'pill practice-state ' + state.toLowerCase()}>{states[state]}</span>
+      <span className={'pill practice-state ' + state.toLowerCase()}>{question.awardAll ? 'Marks to all' : states[state]}</span>
     </div>
   </div>;
 }

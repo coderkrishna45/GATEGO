@@ -35,6 +35,8 @@ const subjects = [
 
 function parseAnswer(input, type) {
   const text = input.trim();
+  const parts = text.split(/\s+or\s+/i);
+  if (parts.length > 1) return { alternatives: parts.map((part) => parseAnswer(part, type)) };
   if (type !== 'NAT') return text.split(/[\s,]+/).filter(Boolean);
   if (!text) return null;
   const bounds = text.split(':').map((bound) => (bound.trim() ? Number(bound) : NaN));
@@ -44,6 +46,7 @@ function parseAnswer(input, type) {
 }
 
 function answerValue(value) {
+  if (value?.alternatives) return value.alternatives.map(answerValue).join(' or ');
   if (Array.isArray(value)) return value.join(', ');
   if (value && typeof value === 'object') return `${value.min}:${value.max}`;
   return value ?? '';
@@ -289,7 +292,7 @@ function QuestionEditor({ item, run, refresh, close, locked }) {
           </select>
         </label>
         <label className="field">
-          Official answer {type === 'NAT' ? '(number or min:max)' : '(option letters)'}
+          Official answer {type === 'NAT' ? '(number or min:max)' : '(option letters)'} · Separate alternative keys with “or”
           <input
             name="answer"
             defaultValue={answerValue(item?.correct_ans)}
