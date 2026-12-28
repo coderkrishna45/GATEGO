@@ -115,7 +115,6 @@ export default function Header() {
   const [search, setSearch] = useState(false);
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const [next, ThemeIcon] = themes[theme];
-  const authPage = /^\/(login|register|recover)\/?$/.test(pathname);
   const exam = /^\/test\/[^/]+\/?$/.test(pathname);
   useEffect(() => {
     setSearch(false);
@@ -138,10 +137,10 @@ export default function Header() {
   if (exam) return null;
   return (
     <>
-      <header className={pathname === '/' || authPage ? 'topbar desk-bar' : 'topbar'}>
+      <header className="topbar">
         <div className="bar-inner">
           <Link to="/" className="brand">
-            <img src={logo} width="40" height="38" alt="" />
+            <img src={logo} width="36" height="36" alt="" />
             GATEGO
           </Link>
           {user && pathname !== '/' && (
@@ -196,8 +195,8 @@ export default function Header() {
                 {user.name.slice(0, 1).toUpperCase()}
               </Link>
             ) : (
-              <Link className="btn btn-primary" to={authPage ? '/' : '/login'}>
-                {authPage ? 'Home' : 'Sign in'}
+              <Link className="btn btn-primary" to="/login">
+                Sign in
               </Link>
             )}
           </div>

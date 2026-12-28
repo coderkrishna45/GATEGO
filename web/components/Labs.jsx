@@ -794,10 +794,7 @@ export default function Labs({ home = false }) {
   return (
     <main className="wrap stack lab-page">
       {home ? (
-        <>
-          <Desk />
-          <h2 className="desk-heading">Try a concept lab</h2>
-        </>
+        <Desk />
       ) : (
         <PageHeading index={1} subtitle="Make a prediction, then follow the calculation step by step.">
           Concept labs
