@@ -36,6 +36,7 @@ function QuickSearch({ close, user }) {
       ? [
           ...pages,
           ['Syllabus & references', '/study?tab=syllabus'],
+          ['Study materials · EPUB & Markdown library', '/study?tab=materials'],
           ['AI examiner', '/study?tab=coach'],
           ['Workshops', '/study?tab=workshops'],
           ['Notebook', '/study?tab=notes'],

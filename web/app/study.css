@@ -123,7 +123,7 @@
   margin-top: 10px;
 }
 .study-tabs {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   background: var(--inset);
   border: 1px solid var(--edge);
   border-radius: 18px;
@@ -293,8 +293,9 @@
     flex-wrap: wrap;
   }
   .study-tabs a {
-    flex: auto;
-    padding: 8px;
+    flex: 1 1 23%;
+    padding: 8px 0;
+    font-size: 11px;
     flex-direction: row;
     gap: 4px;
   }
@@ -351,14 +352,9 @@
   text-decoration: none;
   border-radius: 10px;
 }
-@media (max-width: 620px) {
-  .study-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .study-tabs a {
-    padding: 8px 0;
-    font-size: 11px;
+@media (max-width: 410px) {
+  .study-tabs svg {
+    display: none;
   }
 }
 #examiner-answer {

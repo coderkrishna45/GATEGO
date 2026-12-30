@@ -1,0 +1,188 @@
+.materials.is-dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+.material-drop {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  min-height: 260px;
+  padding: 24px;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px dashed var(--muted);
+  border-radius: 15px;
+}
+.material-drop svg {
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 16px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  margin-bottom: 8px;
+}
+.material-drop strong {
+  font-size: 18px;
+}
+.material-drop:hover {
+  border-color: var(--accent);
+  background: var(--faint);
+}
+.material-local {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+.material-filters,
+.material-grid,
+.material-controls {
+  display: grid;
+  gap: 12px;
+}
+.material-filters {
+  grid-template-columns: 1fr min(40%, 210px);
+}
+.material-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 355px), 1fr));
+}
+.material-grid:empty {
+  display: none;
+}
+.study .material-card {
+  position: relative;
+  padding: 0;
+  transition: border-color 0.15s;
+}
+.material-card:hover {
+  border-color: var(--accent);
+}
+.material-card a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 48px 18px 18px;
+  height: 100%;
+}
+.material-card a:hover {
+  text-decoration: none;
+}
+.material-card .btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 8px;
+  border-color: transparent;
+}
+.material-cover {
+  width: clamp(74px, 21vw, 98px);
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  box-shadow: 0 3px 7px #10192722;
+  border-radius: 3px 7px 7px 3px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: linear-gradient(90deg, #0002 6%, #fff2 7%, transparent 10%), #235d50;
+  color: white;
+  letter-spacing: 0.15em;
+  font-size: 11px;
+}
+.material-cover.md {
+  background-color: #425b82;
+}
+.material-card h3 {
+  margin: 4px 0;
+  font-size: 17px;
+  line-height: 1.3;
+}
+.material-card progress {
+  display: block;
+  margin: 12px 0 3px;
+  height: 7px;
+}
+.material-reader {
+  width: min(100%, 840px);
+  margin: 0 auto;
+}
+.material-controls {
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+}
+.study .material-text {
+  padding: clamp(18px, 5vw, 54px);
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--ink);
+}
+.material-text :is(p, li, blockquote, small) {
+  font-size: inherit;
+  line-height: inherit;
+}
+.material-text :is(p, ul, ol, blockquote, figure, dl, pre, table) {
+  margin: 1em 0;
+}
+.material-text :is(h1, h2, h3, h4) {
+  line-height: 1.3;
+  margin: 1.4em 0 0.65em;
+}
+.material-text h1 {
+  font-size: 1.7em;
+}
+.material-text h2 {
+  font-size: 1.35em;
+}
+.material-text > :first-child {
+  margin-top: 0;
+}
+.material-text > :last-child {
+  margin-bottom: 0;
+}
+.material-text a {
+  text-decoration: underline;
+}
+.material-text img {
+  display: block;
+  margin: 1em auto;
+  max-width: 100%;
+  max-height: 72vh;
+  background: white;
+}
+.material-text blockquote {
+  padding: 1px 18px;
+  background: var(--faint);
+  border-left: 3px solid var(--accent);
+}
+.material-text pre,
+.material-text table,
+.material-text .katex-display {
+  display: block;
+  overflow-x: auto;
+}
+.material-text pre {
+  padding: 16px;
+  background: var(--faint);
+  border-radius: 9px;
+}
+.material-text table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+  overflow-wrap: normal;
+}
+.material-text :is(td, th) {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+}
+.material-text th {
+  background: var(--faint);
+}
+
+@media (max-width: 480px) {
+  .material-text :is(td, th) {
+    padding: 6px;
+    font-size: 13px;
+  }
+}

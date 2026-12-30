@@ -1,8 +1,9 @@
 import FocusButton from './FocusButton';
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Library,
+  BookOpen,
   CalendarDays,
   BookOpenCheck,
   NotebookPen,
@@ -18,9 +19,12 @@ import {
 import { api } from '../lib/api';
 import { Workshop, Coach, Notebook, Mistakes } from './StudyTools';
 
+const Materials = lazy(() => import('./Materials'));
+
 const parts = [
   ['plan', 'Plan', CalendarDays],
   ['syllabus', 'Syllabus', Library],
+  ['materials', 'Materials', BookOpen],
   ['workshops', 'Workshops', BookOpenCheck],
   ['mistakes', 'Mistakes', ScanSearch],
   ['notes', 'Notebook', NotebookPen],
@@ -465,7 +469,11 @@ export default function Study() {
           </button>
         </p>
       )}
-      {data ? (
+      {tab === 'materials' ? (
+        <Suspense fallback={<p>Opening library…</p>}>
+          <Materials key={location.key} bookId={location.hash.slice(1)} />
+        </Suspense>
+      ) : data ? (
         editing ? (
           <Settings
             data={data}

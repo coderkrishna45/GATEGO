@@ -94,8 +94,8 @@ export default function Profile() {
       action !== 'recovery-code' &&
       !confirm(
         action === 'delete'
-          ? 'Permanently remove your account and all learning history?'
-          : 'Permanently clear your study plan, notes, cards, practice, saved questions and tests?'
+          ? 'Permanently remove your account, learning history and the library in this browser?'
+          : 'Permanently clear your study plan, notes, cards, practice, saved questions, tests and local reading progress? Your books will stay in this browser.'
       )
     )
       return;
@@ -108,6 +108,12 @@ export default function Profile() {
         return setNotice(
           'Store this one-time recovery code privately. It replaces all earlier codes. ' + data.code
         );
+      try {
+        const { clearMaterials } = await import('../lib/material-store');
+        await clearMaterials(user.id, action === 'delete');
+      } catch {
+        alert('Account changes saved. Could not clear local study data. Clear site data manually on this device.');
+      }
       signOut();
     } catch (e) {
       setNotice(e.message);
@@ -315,7 +321,8 @@ export default function Profile() {
             <summary>Account, recovery and data</summary>
             <p>
               We retain your study plan, notes, cards, reviews, attempts, answers, time and optional lab
-              confidence until you clear them. A recovery code lets you reset your password without email.
+              confidence until you clear them. Deleting your account removes local materials only from this
+              browser. A recovery code lets you reset your password without email.
             </p>
             <form className="stack" onSubmit={settings}>
               <label className="field">

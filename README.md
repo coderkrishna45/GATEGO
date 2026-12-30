@@ -21,6 +21,17 @@ Open [localhost on port 29814](http://127.0.0.1:29814). Start as a guest or crea
 
 Sign in and choose **Open study plan**. The local demo includes the syllabus tracker, workshops, generated sprints, notebook and local source search. For live examiner feedback, use `npm run demo:ai` with a server-side `GROQ_API_KEY`. This opt-in demo reads only that key from the environment or the root .env file. It still uses the disposable local database. Normal `npm run dev` and `npm start` use the configured server key.
 
+## Personal study materials
+
+Sign in and open **Study → Materials → Add material**, or drop several files onto the library. Import UTF-8 Markdown (`.md`, up to 8 MiB) and DRM-free, reflowable EPUB 2 or 3 books (up to 90 MiB, 180 MiB unpacked). The reader supports sections, internal links, embedded EPUB images, Markdown tables, fenced code and maths. It excludes scripts, publisher CSS and remote images.
+
+- Search by title, author, filename or subject. Use the three-dot menu to edit a title, assign a subject, download the original or remove the local copy.
+- Each book reopens at the last section. Use **Mark complete** to record progress. Resetting progress retains files. Deleting the account removes its files from the current browser.
+- IndexedDB holds a copy of each original and its metadata under the signed-in account ID and file digest. Importing a renamed copy keeps the existing entry. No book data is sent to Render, MongoDB or the AI examiner. No new deployment settings, disk or migration are needed.
+- This is local storage for one browser profile and site origin. It does not sync across devices or between a Render URL and a custom domain. Keep originals and reimport them when moving. Downloads contain the original file only. Private browsing, clearing site data or browser eviction can erase the library. Account separation in the UI does not encrypt browser data. Use separate browser profiles on shared computers.
+
+Try both files in [samples/study-materials](samples/study-materials). The [subnetting note](samples/study-materials/gate-cs-subnetting.md) includes a worked GATE CS example. The [EPUB](samples/study-materials/introduction-to-networking.epub) is an unmodified copy of [*Introduction to Networking* by Charles Severance](https://www.net-intro.com/), illustrated by Mauro Toselli, distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The browser tests import these fixtures directly. They are outside the production web bundle.
+
 ## How a paper gets into the bank
 
 1. The admin uploads a question paper PDF and matching answer key with the year and paper set. A background worker claims the job, checks the key manifest, and stores completed batches in MongoDB. The admin can resume or restart a failed job. Import jobs and original files expire after seven days.
